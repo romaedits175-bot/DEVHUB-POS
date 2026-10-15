@@ -1,0 +1,49 @@
+import Database from "better-sqlite3";
+import path from "path";
+import { app } from "electron";
+
+const dbPath = path.join(app.getPath("userData"), "devhub-pos.db");
+const db = new Database(dbPath);
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    barcode TEXT,
+    category TEXT,
+    cost_price REAL,
+    sale_price REAL,
+    stock_qty INTEGER DEFAULT 0,
+    low_stock_threshold INTEGER DEFAULT 5,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS sales (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    invoice_number TEXT,
+    subtotal REAL,
+    discount REAL DEFAULT 0,
+    tax REAL DEFAULT 0,
+    total REAL,
+    payment_method TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS sale_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sale_id INTEGER,
+    product_id INTEGER,
+    quantity INTEGER,
+    unit_price REAL,
+    line_total REAL
+  );
+
+  CREATE TABLE IF NOT EXISTS customers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT,
+    phone TEXT,
+    total_due REAL DEFAULT 0
+  );
+`);
+
+export default db;
