@@ -226,6 +226,86 @@ function registerSaleHistoryHandlers() {
   });
 }
 
+// Local (machine timezone) date string matching SQLite's date(..., 'localtime').
+function localDateString(offsetDays) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function registerDashboardHandlers() {
+  ipcMain.handle("get-dashboard-stats", () => {
+    const todayClause = "date(created_at, 'localtime') = date('now', 'localtime')";
+
+    const todayTotal = db
+      .prepare(`SELECT COALESCE(SUM(total), 0) AS total FROM sales WHERE ${todayClause}`)
+      .get().total;
+
+    const todayTransactions = db
+      .prepare(`SELECT COUNT(*) AS count FROM sales WHERE ${todayClause}`)
+      .get().count;
+
+    const todayProfit = db
+      .prepare(
+        `SELECT COALESCE(SUM((si.unit_price - COALESCE(p.cost_price, 0)) * si.quantity), 0) AS profit
+         FROM sale_items si
+         JOIN products p ON p.id = si.product_id
+         JOIN sales s ON s.id = si.sale_id
+         WHERE date(s.created_at, 'localtime') = date('now', 'localtime')`,
+      )
+      .get().profit;
+
+    const lowStock = db
+      .prepare(
+        `SELECT id, name, stock_qty, low_stock_threshold
+         FROM products
+         WHERE stock_qty <= COALESCE(low_stock_threshold, 5)
+         ORDER BY stock_qty ASC`,
+      )
+      .all();
+
+    const topSelling = db
+      .prepare(
+        `SELECT si.product_name AS product_name, SUM(si.quantity) AS qty
+         FROM sale_items si
+         JOIN sales s ON s.id = si.sale_id
+         WHERE date(s.created_at, 'localtime') = date('now', 'localtime')
+         GROUP BY si.product_id, si.product_name
+         ORDER BY qty DESC
+         LIMIT 5`,
+      )
+      .all();
+
+    const last7 = db
+      .prepare(
+        `SELECT date(created_at, 'localtime') AS day, SUM(total) AS total
+         FROM sales
+         WHERE date(created_at, 'localtime') >= date('now', 'localtime', '-6 days')
+         GROUP BY day`,
+      )
+      .all();
+
+    const totalsByDay = new Map(last7.map((row) => [row.day, row.total]));
+    const last7Days = [];
+    for (let i = 6; i >= 0; i--) {
+      const key = localDateString(-i);
+      last7Days.push({ date: key, total: totalsByDay.get(key) ?? 0 });
+    }
+
+    return {
+      today_total: todayTotal,
+      today_transactions: todayTransactions,
+      today_profit: todayProfit,
+      low_stock_products: lowStock,
+      top_selling_today: topSelling,
+      last_7_days_sales: last7Days,
+    };
+  });
+}
+
 function createWindow() {
   if (!fs.existsSync(preloadPath)) {
     console.error("[electron] Preload script missing:", preloadPath);
@@ -289,6 +369,7 @@ app.whenReady().then(async () => {
     registerCategoryHandlers();
     registerSaleHandlers();
     registerSaleHistoryHandlers();
+    registerDashboardHandlers();
   } catch (err) {
     console.error("[electron] Database init failed:", err);
   }

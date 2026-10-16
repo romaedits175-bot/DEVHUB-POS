@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import Categories from './pages/Categories.tsx'
+import Dashboard from './pages/Dashboard.tsx'
 import POS from './pages/POS.tsx'
 import Products from './pages/Products.tsx'
 import SalesHistory from './pages/SalesHistory.tsx'
 
 const pages = [
+  { id: 'dashboard', label: 'Dashboard' },
   { id: 'pos', label: 'POS' },
   { id: 'products', label: 'Products' },
   { id: 'categories', label: 'Categories' },
@@ -14,7 +16,7 @@ const pages = [
 type PageId = (typeof pages)[number]['id']
 
 function App() {
-  const [page, setPage] = useState<PageId>('pos')
+  const [page, setPage] = useState<PageId>('dashboard')
 
   return (
     <div className="no-print flex min-h-screen bg-slate-50">
@@ -42,6 +44,7 @@ function App() {
       </nav>
 
       <main className="min-w-0 flex-1">
+        {page === 'dashboard' && <Dashboard onNavigate={setPage} />}
         {page === 'pos' && <POS />}
         {page === 'products' && <Products />}
         {page === 'categories' && <Categories />}

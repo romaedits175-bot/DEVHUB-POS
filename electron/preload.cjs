@@ -13,4 +13,5 @@ contextBridge.exposeInMainWorld("api", {
   getSales: () => ipcRenderer.invoke("get-sales"),
   getSaleDetails: (saleId) => ipcRenderer.invoke("get-sale-details", saleId),
   deleteSale: (saleId) => ipcRenderer.invoke("delete-sale", saleId),
+  getDashboardStats: () => ipcRenderer.invoke("get-dashboard-stats"),
 });
