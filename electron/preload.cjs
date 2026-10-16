@@ -6,4 +6,7 @@ contextBridge.exposeInMainWorld("api", {
   updateProduct: (id, product) =>
     ipcRenderer.invoke("update-product", id, product),
   deleteProduct: (id) => ipcRenderer.invoke("delete-product", id),
+  getCategories: () => ipcRenderer.invoke("get-categories"),
+  addCategory: (name) => ipcRenderer.invoke("add-category", name),
+  deleteCategory: (id) => ipcRenderer.invoke("delete-category", id),
 });

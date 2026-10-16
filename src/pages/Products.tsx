@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { Category } from '../types/category.ts'
 import type { Product, ProductInput } from '../types/product.ts'
 import { getElectronApi } from '../lib/electronApi.ts'
 
@@ -33,6 +34,7 @@ function inputClass() {
 
 export default function Products() {
   const [products, setProducts] = useState<Product[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
@@ -50,10 +52,15 @@ export default function Products() {
           'Database API unavailable. Close the browser tab and run: npm run electron:dev',
         )
         setProducts([])
+        setCategories([])
         return
       }
-      const rows = await api.getProducts()
-      setProducts(rows)
+      const [productRows, categoryRows] = await Promise.all([
+        api.getProducts(),
+        api.getCategories(),
+      ])
+      setProducts(productRows)
+      setCategories(categoryRows)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load products')
     } finally {
@@ -130,6 +137,14 @@ export default function Products() {
       setError(err instanceof Error ? err.message : 'Delete failed')
     }
   }
+
+  // A product saved before categories existed may hold a value that is no
+  // longer in the list; keep it selectable so editing does not drop it.
+  const categoryNames = categories.map((c) => c.name)
+  const categoryOptions =
+    form.category && !categoryNames.includes(form.category)
+      ? [...categoryNames, form.category]
+      : categoryNames
 
   return (
     <div className="min-h-screen bg-slate-50 p-6">
@@ -244,11 +259,18 @@ export default function Products() {
               </label>
               <label className="mb-3 block text-sm text-slate-700">
                 Category
-                <input
+                <select
                   value={form.category}
                   onChange={(e) => updateField('category', e.target.value)}
                   className={inputClass()}
-                />
+                >
+                  <option value="">— None —</option>
+                  {categoryOptions.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
               </label>
               <label className="mb-3 block text-sm text-slate-700">
                 Cost price

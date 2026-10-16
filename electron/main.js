@@ -69,6 +69,26 @@ function registerProductHandlers() {
   });
 }
 
+function registerCategoryHandlers() {
+  ipcMain.handle("get-categories", () => {
+    return db
+      .prepare("SELECT id, name FROM categories ORDER BY name COLLATE NOCASE")
+      .all();
+  });
+
+  ipcMain.handle("add-category", (_event, name) => {
+    const result = db
+      .prepare("INSERT INTO categories (name) VALUES (?)")
+      .run(name);
+    return { id: Number(result.lastInsertRowid), name };
+  });
+
+  ipcMain.handle("delete-category", (_event, id) => {
+    db.prepare("DELETE FROM categories WHERE id = ?").run(id);
+    return { ok: true };
+  });
+}
+
 function createWindow() {
   if (!fs.existsSync(preloadPath)) {
     console.error("[electron] Preload script missing:", preloadPath);
@@ -129,6 +149,7 @@ app.whenReady().then(async () => {
   try {
     await initDatabase();
     registerProductHandlers();
+    registerCategoryHandlers();
   } catch (err) {
     console.error("[electron] Database init failed:", err);
   }
