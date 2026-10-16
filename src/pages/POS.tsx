@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { Product } from '../types/product.ts'
+import type { Sale } from '../types/sale.ts'
 import { getElectronApi } from '../lib/electronApi.ts'
 import { formatPKR } from '../lib/format.ts'
+import Receipt from '../components/Receipt.tsx'
 
 type CartItem = {
   product_id: number
@@ -25,7 +28,10 @@ export default function POS() {
   )
   const [discountValue, setDiscountValue] = useState('')
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash')
-  const [success, setSuccess] = useState<string | null>(null)
+  const [receipt, setReceipt] = useState<{
+    sale: Sale
+    items: CartItem[]
+  } | null>(null)
   const [completing, setCompleting] = useState(false)
 
   const load = useCallback(async () => {
@@ -77,7 +83,6 @@ export default function POS() {
   const total = subtotal - discountAmount
 
   function addToCart(product: Product) {
-    setSuccess(null)
     setCart((prev) => {
       const existing = prev.find((i) => i.product_id === product.id)
       const stock = product.stock_qty
@@ -154,7 +159,7 @@ export default function POS() {
         tax: 0,
         payment_method: paymentMethod,
       })
-      setSuccess(`Sale completed — ${sale.invoice_number}`)
+      setReceipt({ sale, items: cart })
       setCart([])
       setDiscountValue('')
       setDiscountType('amount')
@@ -167,8 +172,13 @@ export default function POS() {
     }
   }
 
+  function startNewSale() {
+    setReceipt(null)
+  }
+
   return (
-    <div className="flex h-screen bg-slate-50">
+    <>
+      <div className="flex h-screen bg-slate-50">
       {/* Left: product picker */}
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="border-b border-slate-200 bg-white p-3">
@@ -278,12 +288,6 @@ export default function POS() {
             Clear
           </button>
         </div>
-
-        {success && (
-          <p className="mx-4 mt-3 rounded-lg border border-green-200 bg-green-50 px-4 py-2 text-sm font-medium text-green-800">
-            {success}
-          </p>
-        )}
 
         <div className="flex-1 overflow-y-auto p-4">
           {cart.length === 0 ? (
@@ -433,5 +437,38 @@ export default function POS() {
         </div>
       </div>
     </div>
+
+    {receipt && (
+      <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div className="max-h-[90vh] w-[340px] overflow-y-auto rounded-xl bg-white p-4 shadow-lg">
+          <Receipt sale={receipt.sale} items={receipt.items} />
+          <div className="mt-4 flex gap-2">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="flex-1 rounded-lg bg-slate-900 px-4 py-3 text-sm font-medium text-white hover:bg-slate-800"
+            >
+              Print
+            </button>
+            <button
+              type="button"
+              onClick={startNewSale}
+              className="flex-1 rounded-lg border border-slate-300 px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-100"
+            >
+              New Sale
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {receipt &&
+      createPortal(
+        <div className="print-only">
+          <Receipt sale={receipt.sale} items={receipt.items} />
+        </div>,
+        document.body,
+      )}
+    </>
   )
 }

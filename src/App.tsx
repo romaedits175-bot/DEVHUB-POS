@@ -15,7 +15,7 @@ function App() {
   const [page, setPage] = useState<PageId>('pos')
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="no-print flex min-h-screen bg-slate-50">
       <nav className="w-52 shrink-0 border-r border-slate-200 bg-white p-4">
         <p className="mb-4 px-2 text-sm font-semibold text-slate-900">
           DevHub POS
