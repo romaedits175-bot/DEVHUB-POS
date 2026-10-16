@@ -38,6 +38,7 @@ db.exec(`
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     sale_id INTEGER,
     product_id INTEGER,
+    product_name TEXT,
     quantity INTEGER,
     unit_price REAL,
     line_total REAL
@@ -50,5 +51,11 @@ db.exec(`
     total_due REAL DEFAULT 0
   );
 `);
+
+// Migration: sale_items created before product_name existed.
+const saleItemColumns = db.prepare("PRAGMA table_info(sale_items)").all();
+if (!saleItemColumns.some((col) => col.name === "product_name")) {
+  db.exec("ALTER TABLE sale_items ADD COLUMN product_name TEXT");
+}
 
 export default db;

@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import Categories from './pages/Categories.tsx'
+import POS from './pages/POS.tsx'
 import Products from './pages/Products.tsx'
 
 const pages = [
+  { id: 'pos', label: 'POS' },
   { id: 'products', label: 'Products' },
   { id: 'categories', label: 'Categories' },
 ] as const
@@ -10,7 +12,7 @@ const pages = [
 type PageId = (typeof pages)[number]['id']
 
 function App() {
-  const [page, setPage] = useState<PageId>('products')
+  const [page, setPage] = useState<PageId>('pos')
 
   return (
     <div className="flex min-h-screen bg-slate-50">
@@ -38,7 +40,9 @@ function App() {
       </nav>
 
       <main className="min-w-0 flex-1">
-        {page === 'products' ? <Products /> : <Categories />}
+        {page === 'pos' && <POS />}
+        {page === 'products' && <Products />}
+        {page === 'categories' && <Categories />}
       </main>
     </div>
   )

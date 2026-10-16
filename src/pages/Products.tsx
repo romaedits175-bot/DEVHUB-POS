@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Category } from '../types/category.ts'
 import type { Product, ProductInput } from '../types/product.ts'
 import { getElectronApi } from '../lib/electronApi.ts'
+import { formatPKR } from '../lib/format.ts'
 
 type FormState = {
   name: string
@@ -194,7 +195,7 @@ export default function Products() {
                       {p.barcode || '—'}
                     </td>
                     <td className="px-4 py-3">
-                      ${Number(p.sale_price).toFixed(2)}
+                      {formatPKR(Number(p.sale_price) || 0)}
                     </td>
                     <td className="px-4 py-3">{p.stock_qty}</td>
                     <td className="space-x-2 px-4 py-3 text-right">

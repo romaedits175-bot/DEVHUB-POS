@@ -89,6 +89,79 @@ function registerCategoryHandlers() {
   });
 }
 
+function registerSaleHandlers() {
+  ipcMain.handle("complete-sale", (_event, saleData) => {
+    const { items, discount, tax, payment_method } = saleData;
+
+    const complete = db.transaction(() => {
+      const subtotal = items.reduce(
+        (sum, item) => sum + Number(item.quantity) * Number(item.unit_price),
+        0,
+      );
+      const safeDiscount = Math.min(Number(discount) || 0, subtotal);
+      const safeTax = Number(tax) || 0;
+      const total = subtotal - safeDiscount + safeTax;
+
+      const nextNum = db
+        .prepare("SELECT COALESCE(MAX(id), 0) + 1 AS n FROM sales")
+        .get().n;
+      const invoiceNumber = `INV-${String(nextNum).padStart(5, "0")}`;
+      const method = payment_method ?? "Cash";
+
+      const saleResult = db
+        .prepare(
+          `INSERT INTO sales (invoice_number, subtotal, discount, tax, total, payment_method)
+           VALUES (@invoice_number, @subtotal, @discount, @tax, @total, @payment_method)`,
+        )
+        .run({
+          invoice_number: invoiceNumber,
+          subtotal,
+          discount: safeDiscount,
+          tax: safeTax,
+          total,
+          payment_method: method,
+        });
+
+      const saleId = Number(saleResult.lastInsertRowid);
+
+      const insertItem = db.prepare(
+        `INSERT INTO sale_items (sale_id, product_id, product_name, quantity, unit_price, line_total)
+         VALUES (@sale_id, @product_id, @product_name, @quantity, @unit_price, @line_total)`,
+      );
+      const reduceStock = db.prepare(
+        "UPDATE products SET stock_qty = stock_qty - @quantity WHERE id = @product_id",
+      );
+
+      for (const item of items) {
+        const quantity = Number(item.quantity);
+        const unitPrice = Number(item.unit_price);
+        insertItem.run({
+          sale_id: saleId,
+          product_id: item.product_id,
+          product_name: item.product_name ?? null,
+          quantity,
+          unit_price: unitPrice,
+          line_total: quantity * unitPrice,
+        });
+        reduceStock.run({ quantity, product_id: item.product_id });
+      }
+
+      return {
+        id: saleId,
+        invoice_number: invoiceNumber,
+        subtotal,
+        discount: safeDiscount,
+        tax: safeTax,
+        total,
+        payment_method: method,
+        created_at: new Date().toISOString(),
+      };
+    });
+
+    return complete();
+  });
+}
+
 function createWindow() {
   if (!fs.existsSync(preloadPath)) {
     console.error("[electron] Preload script missing:", preloadPath);
@@ -150,6 +223,7 @@ app.whenReady().then(async () => {
     await initDatabase();
     registerProductHandlers();
     registerCategoryHandlers();
+    registerSaleHandlers();
   } catch (err) {
     console.error("[electron] Database init failed:", err);
   }
