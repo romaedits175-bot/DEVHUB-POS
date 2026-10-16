@@ -1,6 +1,6 @@
 import type { Category } from './types/category.ts'
 import type { Product, ProductInput } from './types/product.ts'
-import type { Sale, SaleData } from './types/sale.ts'
+import type { Sale, SaleData, SaleDetails, SaleSummary } from './types/sale.ts'
 
 export {}
 
@@ -18,6 +18,9 @@ declare global {
       addCategory: (name: string) => Promise<Category>
       deleteCategory: (id: number) => Promise<{ ok: boolean }>
       completeSale: (saleData: SaleData) => Promise<Sale>
+      getSales: () => Promise<SaleSummary[]>
+      getSaleDetails: (saleId: number) => Promise<SaleDetails | null>
+      deleteSale: (saleId: number) => Promise<{ ok: boolean }>
     }
   }
 }

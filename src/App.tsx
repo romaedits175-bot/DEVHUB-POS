@@ -2,11 +2,13 @@ import { useState } from 'react'
 import Categories from './pages/Categories.tsx'
 import POS from './pages/POS.tsx'
 import Products from './pages/Products.tsx'
+import SalesHistory from './pages/SalesHistory.tsx'
 
 const pages = [
   { id: 'pos', label: 'POS' },
   { id: 'products', label: 'Products' },
   { id: 'categories', label: 'Categories' },
+  { id: 'sales', label: 'Sales History' },
 ] as const
 
 type PageId = (typeof pages)[number]['id']
@@ -43,6 +45,7 @@ function App() {
         {page === 'pos' && <POS />}
         {page === 'products' && <Products />}
         {page === 'categories' && <Categories />}
+        {page === 'sales' && <SalesHistory />}
       </main>
     </div>
   )

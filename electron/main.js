@@ -162,6 +162,70 @@ function registerSaleHandlers() {
   });
 }
 
+// SQLite CURRENT_TIMESTAMP is UTC ("YYYY-MM-DD HH:MM:SS"). Normalize to an
+// ISO string so the renderer parses it as an absolute instant, not local time.
+function toIsoTimestamp(value) {
+  if (!value) return value;
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)) {
+    return `${value.replace(" ", "T")}Z`;
+  }
+  return value;
+}
+
+function registerSaleHistoryHandlers() {
+  ipcMain.handle("get-sales", () => {
+    return db
+      .prepare(
+        `SELECT id, invoice_number, total, payment_method, created_at
+         FROM sales ORDER BY id DESC`,
+      )
+      .all()
+      .map((row) => ({ ...row, created_at: toIsoTimestamp(row.created_at) }));
+  });
+
+  ipcMain.handle("get-sale-details", (_event, saleId) => {
+    const sale = db
+      .prepare(
+        `SELECT id, invoice_number, subtotal, discount, tax, total, payment_method, created_at
+         FROM sales WHERE id = ?`,
+      )
+      .get(saleId);
+    if (!sale) return null;
+
+    const items = db
+      .prepare(
+        `SELECT id, sale_id, product_id, product_name, quantity, unit_price, line_total
+         FROM sale_items WHERE sale_id = ? ORDER BY id`,
+      )
+      .all(saleId);
+
+    return {
+      sale: { ...sale, created_at: toIsoTimestamp(sale.created_at) },
+      items,
+    };
+  });
+
+  ipcMain.handle("delete-sale", (_event, saleId) => {
+    const remove = db.transaction(() => {
+      const items = db
+        .prepare("SELECT product_id, quantity FROM sale_items WHERE sale_id = ?")
+        .all(saleId);
+      const restore = db.prepare(
+        "UPDATE products SET stock_qty = stock_qty + @quantity WHERE id = @product_id",
+      );
+      for (const item of items) {
+        if (item.product_id != null) {
+          restore.run({ quantity: item.quantity, product_id: item.product_id });
+        }
+      }
+      db.prepare("DELETE FROM sale_items WHERE sale_id = ?").run(saleId);
+      db.prepare("DELETE FROM sales WHERE id = ?").run(saleId);
+    });
+    remove();
+    return { ok: true };
+  });
+}
+
 function createWindow() {
   if (!fs.existsSync(preloadPath)) {
     console.error("[electron] Preload script missing:", preloadPath);
@@ -224,6 +288,7 @@ app.whenReady().then(async () => {
     registerProductHandlers();
     registerCategoryHandlers();
     registerSaleHandlers();
+    registerSaleHistoryHandlers();
   } catch (err) {
     console.error("[electron] Database init failed:", err);
   }
