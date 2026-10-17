@@ -25,7 +25,20 @@ function registerProductHandlers() {
       .all();
   });
 
+  function assertBarcodeUnique(barcode, excludeId) {
+    if (!barcode) return;
+    const row = db
+      .prepare(
+        "SELECT id FROM products WHERE LOWER(barcode) = LOWER(?) AND id != ?",
+      )
+      .get(barcode, excludeId ?? -1);
+    if (row) {
+      throw new Error(`A product with barcode "${barcode}" already exists.`);
+    }
+  }
+
   ipcMain.handle("add-product", (_event, product) => {
+    assertBarcodeUnique(product.barcode, null);
     const stmt = db.prepare(`
       INSERT INTO products (name, barcode, category, cost_price, sale_price, stock_qty)
       VALUES (@name, @barcode, @category, @cost_price, @sale_price, @stock_qty)
@@ -42,6 +55,7 @@ function registerProductHandlers() {
   });
 
   ipcMain.handle("update-product", (_event, id, product) => {
+    assertBarcodeUnique(product.barcode, id);
     db.prepare(`
       UPDATE products SET
         name = @name,

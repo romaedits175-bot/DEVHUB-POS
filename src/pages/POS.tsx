@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Customer } from '../types/customer.ts'
 import type { Product } from '../types/product.ts'
@@ -24,7 +24,11 @@ const paymentMethods: PaymentMethod[] = [
   'Udhaar',
 ]
 
-export default function POS() {
+type POSProps = {
+  onAddProduct: (barcode: string) => void
+}
+
+export default function POS({ onAddProduct }: POSProps) {
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -51,6 +55,13 @@ export default function POS() {
   const [newCustomerName, setNewCustomerName] = useState('')
   const [newCustomerPhone, setNewCustomerPhone] = useState('')
   const [addingCustomer, setAddingCustomer] = useState(false)
+  const [scanError, setScanError] = useState<string | null>(null)
+  const [notFoundCode, setNotFoundCode] = useState<string | null>(null)
+  const [lastScanned, setLastScanned] = useState<string | null>(null)
+  const lastScannedTimer = useRef<number | null>(null)
+  const audioCtx = useRef<AudioContext | null>(null)
+  const scanBuffer = useRef('')
+  const scanLastKey = useRef(0)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -178,6 +189,132 @@ export default function POS() {
     setCart((prev) => prev.filter((i) => i.product_id !== productId))
   }
 
+  const playBeep = useCallback((freq: number) => {
+    try {
+      const ctx = audioCtx.current ?? new AudioContext()
+      audioCtx.current = ctx
+      if (ctx.state === 'suspended') void ctx.resume()
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'square'
+      osc.frequency.value = freq
+      const now = ctx.currentTime
+      gain.gain.setValueAtTime(0.08, now)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(now)
+      osc.stop(now + 0.12)
+    } catch {
+      // Audio unavailable; beeps are best-effort.
+    }
+  }, [])
+
+  const showLastScanned = useCallback((name: string) => {
+    setLastScanned(name)
+    if (lastScannedTimer.current != null) {
+      window.clearTimeout(lastScannedTimer.current)
+    }
+    lastScannedTimer.current = window.setTimeout(() => setLastScanned(null), 2000)
+  }, [])
+
+  const handleScannedCode = useCallback(
+    (raw: string) => {
+      const code = raw.trim()
+      if (!code) return
+
+      const product = products.find(
+        (p) => p.barcode != null && p.barcode.trim() === code,
+      )
+      if (!product) {
+        playBeep(220)
+        setScanError(`Barcode not found: ${code}`)
+        setNotFoundCode(code)
+        return
+      }
+
+      const stock = product.stock_qty
+      const cartQty =
+        cart.find((i) => i.product_id === product.id)?.quantity ?? 0
+      if (
+        (stock != null && stock <= 0) ||
+        (stock != null && cartQty >= stock)
+      ) {
+        playBeep(220)
+        setScanError('Out of stock')
+        setNotFoundCode(null)
+        return
+      }
+
+      setCart((prev) => {
+        const existing = prev.find((i) => i.product_id === product.id)
+        if (existing) {
+          return prev.map((i) =>
+            i.product_id === product.id
+              ? { ...i, quantity: i.quantity + 1 }
+              : i,
+          )
+        }
+        return [
+          ...prev,
+          {
+            product_id: product.id,
+            product_name: product.name,
+            unit_price: Number(product.sale_price) || 0,
+            quantity: 1,
+          },
+        ]
+      })
+      playBeep(880)
+      setScanError(null)
+      setNotFoundCode(null)
+      showLastScanned(product.name)
+    },
+    [products, cart, playBeep, showLastScanned],
+  )
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const tag = target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+
+      if (e.key.length === 1) {
+        const now = Date.now()
+        if (now - scanLastKey.current < 50) {
+          scanBuffer.current += e.key
+        } else {
+          scanBuffer.current = e.key
+        }
+        scanLastKey.current = now
+        return
+      }
+
+      if (e.key === 'Enter') {
+        const code = scanBuffer.current
+        scanBuffer.current = ''
+        if (!code) return
+        if (Date.now() - scanLastKey.current > 200) {
+          scanLastKey.current = 0
+          return
+        }
+        scanLastKey.current = 0
+        handleScannedCode(code)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [handleScannedCode])
+
+  useEffect(() => {
+    return () => {
+      if (lastScannedTimer.current != null) {
+        window.clearTimeout(lastScannedTimer.current)
+      }
+    }
+  }, [])
+
   function handleSearchKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key !== 'Enter') return
     const q = query.trim()
@@ -186,14 +323,17 @@ export default function POS() {
       (p) => p.barcode && p.barcode.trim() === q,
     )
     if (byBarcode) {
-      addToCart(byBarcode)
+      handleScannedCode(q)
       setQuery('')
       return
     }
     if (filtered.length === 1) {
       addToCart(filtered[0])
       setQuery('')
+      return
     }
+    handleScannedCode(q)
+    setQuery('')
   }
 
   async function handleAddCustomer(e: React.FormEvent) {
@@ -279,6 +419,21 @@ export default function POS() {
             className="w-full rounded-lg border border-slate-300 px-4 py-3 text-lg focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
           />
         </div>
+
+        {scanError && (
+          <div className="mx-3 mt-3 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">
+            <span>{scanError}</span>
+            {notFoundCode && (
+              <button
+                type="button"
+                onClick={() => onAddProduct(notFoundCode)}
+                className="shrink-0 rounded-lg bg-red-600 px-3 py-1 text-xs font-medium text-white hover:bg-red-700"
+              >
+                Add product
+              </button>
+            )}
+          </div>
+        )}
 
         {error && (
           <p className="mx-3 mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">
@@ -376,6 +531,12 @@ export default function POS() {
             Clear
           </button>
         </div>
+
+        {lastScanned && (
+          <p className="border-b border-slate-200 bg-emerald-50 px-4 py-1.5 text-sm font-medium text-emerald-700">
+            Last scanned: {lastScanned}
+          </p>
+        )}
 
         <div className="flex-1 overflow-y-auto p-4">
           {cart.length === 0 ? (

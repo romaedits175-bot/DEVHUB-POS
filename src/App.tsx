@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import Categories from './pages/Categories.tsx'
 import Customers from './pages/Customers.tsx'
 import Dashboard from './pages/Dashboard.tsx'
@@ -39,6 +39,14 @@ function SettingsIcon() {
 
 function App() {
   const [page, setPage] = useState<PageId>('dashboard')
+  const [pendingBarcode, setPendingBarcode] = useState<string | null>(null)
+
+  const handleAddProduct = useCallback((barcode: string) => {
+    setPendingBarcode(barcode)
+    setPage('products')
+  }, [])
+
+  const clearPendingBarcode = useCallback(() => setPendingBarcode(null), [])
 
   return (
     <div className="no-print flex min-h-screen bg-slate-50">
@@ -74,8 +82,13 @@ function App() {
 
       <main className="min-w-0 flex-1">
         {page === 'dashboard' && <Dashboard onNavigate={setPage} />}
-        {page === 'pos' && <POS />}
-        {page === 'products' && <Products />}
+        {page === 'pos' && <POS onAddProduct={handleAddProduct} />}
+        {page === 'products' && (
+          <Products
+            prefillBarcode={pendingBarcode}
+            onPrefillConsumed={clearPendingBarcode}
+          />
+        )}
         {page === 'categories' && <Categories />}
         {page === 'customers' && <Customers />}
         {page === 'sales' && <SalesHistory />}

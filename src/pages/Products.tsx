@@ -33,15 +33,26 @@ function inputClass() {
   return 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500'
 }
 
-export default function Products() {
+type ProductsProps = {
+  prefillBarcode?: string | null
+  onPrefillConsumed?: () => void
+}
+
+export default function Products({
+  prefillBarcode,
+  onPrefillConsumed,
+}: ProductsProps) {
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [modalOpen, setModalOpen] = useState(false)
+  const [modalOpen, setModalOpen] = useState(() => prefillBarcode != null)
   const [editingId, setEditingId] = useState<number | null>(null)
-  const [form, setForm] = useState<FormState>(emptyForm)
+  const [form, setForm] = useState<FormState>(() =>
+    prefillBarcode ? { ...emptyForm, barcode: prefillBarcode } : emptyForm,
+  )
   const [saving, setSaving] = useState(false)
+  const [barcodeError, setBarcodeError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -73,9 +84,14 @@ export default function Products() {
     void load()
   }, [load])
 
+  useEffect(() => {
+    if (prefillBarcode) onPrefillConsumed?.()
+  }, [prefillBarcode, onPrefillConsumed])
+
   function openAdd() {
     setEditingId(null)
     setForm(emptyForm)
+    setBarcodeError(null)
     setModalOpen(true)
   }
 
@@ -89,6 +105,7 @@ export default function Products() {
       sale_price: String(product.sale_price ?? ''),
       stock_qty: String(product.stock_qty ?? ''),
     })
+    setBarcodeError(null)
     setModalOpen(true)
   }
 
@@ -111,6 +128,21 @@ export default function Products() {
     }
     if (!payload.name) return
 
+    if (payload.barcode) {
+      const dup = products.find(
+        (p) =>
+          p.id !== editingId &&
+          p.barcode != null &&
+          p.barcode.trim().toLowerCase() === payload.barcode!.toLowerCase(),
+      )
+      if (dup) {
+        setBarcodeError(
+          `Barcode "${payload.barcode}" is already used by "${dup.name}".`,
+        )
+        return
+      }
+    }
+
     setSaving(true)
     try {
       if (editingId == null) {
@@ -119,6 +151,7 @@ export default function Products() {
         await api.updateProduct(editingId, payload)
       }
       setModalOpen(false)
+      setBarcodeError(null)
       await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed')
@@ -254,9 +287,20 @@ export default function Products() {
                 Barcode
                 <input
                   value={form.barcode}
-                  onChange={(e) => updateField('barcode', e.target.value)}
+                  onChange={(e) => {
+                    updateField('barcode', e.target.value)
+                    setBarcodeError(null)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') e.preventDefault()
+                  }}
                   className={inputClass()}
                 />
+                {barcodeError && (
+                  <span className="mt-1 block text-xs text-red-600">
+                    {barcodeError}
+                  </span>
+                )}
               </label>
               <label className="mb-3 block text-sm text-slate-700">
                 Category
