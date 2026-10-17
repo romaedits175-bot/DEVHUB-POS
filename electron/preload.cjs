@@ -24,4 +24,12 @@ contextBridge.exposeInMainWorld("api", {
   getCustomerLedger: (customerId) =>
     ipcRenderer.invoke("get-customer-ledger", customerId),
   receivePayment: (payment) => ipcRenderer.invoke("receive-payment", payment),
+  exportProducts: () => ipcRenderer.invoke("export-products"),
+  exportSales: (range) => ipcRenderer.invoke("export-sales", range),
+  exportCustomers: () => ipcRenderer.invoke("export-customers"),
+  downloadProductTemplate: () =>
+    ipcRenderer.invoke("download-product-template"),
+  importProductsPreview: () => ipcRenderer.invoke("import-products-preview"),
+  importProductsConfirm: (payload) =>
+    ipcRenderer.invoke("import-products-confirm", payload),
 });

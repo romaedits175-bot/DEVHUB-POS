@@ -41,6 +41,8 @@ export default function Customers() {
   const [payAmount, setPayAmount] = useState('')
   const [payNote, setPayNote] = useState('')
   const [paying, setPaying] = useState(false)
+  const [success, setSuccess] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -133,6 +135,22 @@ export default function Customers() {
     }
   }
 
+  async function handleExport() {
+    const api = getElectronApi()
+    if (!api) return
+    setExporting(true)
+    setSuccess(null)
+    setError(null)
+    try {
+      const result = await api.exportCustomers()
+      if (!result.canceled && result.ok) setSuccess('Customers exported.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Export failed')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   async function openLedger(c: Customer) {
     const api = getElectronApi()
     if (!api) return
@@ -178,14 +196,24 @@ export default function Customers() {
       <div className="mx-auto max-w-5xl">
         <div className="mb-4 flex items-center justify-between">
           <h1 className="text-2xl font-semibold text-slate-900 dark:text-zinc-100">Customers</h1>
-          <button
-            type="button"
-            onClick={openAdd}
-            disabled={!getElectronApi()}
-            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
-          >
-            Add Customer
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleExport()}
+              disabled={exporting || !getElectronApi()}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
+            >
+              {exporting ? 'Exporting…' : 'Export to Excel'}
+            </button>
+            <button
+              type="button"
+              onClick={openAdd}
+              disabled={!getElectronApi()}
+              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+            >
+              Add Customer
+            </button>
+          </div>
         </div>
 
         <div className="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
@@ -209,6 +237,12 @@ export default function Customers() {
         {error && (
           <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
             {error}
+          </p>
+        )}
+
+        {success && (
+          <p className="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-2 text-sm text-green-800 dark:border-green-800 dark:bg-green-900/30 dark:text-green-200">
+            {success}
           </p>
         )}
 

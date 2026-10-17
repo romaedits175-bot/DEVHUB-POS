@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Category } from '../types/category.ts'
+import type {
+  ImportMode,
+  ImportPreview,
+} from '../types/import.ts'
 import type { Product, ProductInput } from '../types/product.ts'
 import { getElectronApi } from '../lib/electronApi.ts'
 import { formatPKR } from '../lib/format.ts'
@@ -53,6 +57,11 @@ export default function Products({
   )
   const [saving, setSaving] = useState(false)
   const [barcodeError, setBarcodeError] = useState<string | null>(null)
+  const [success, setSuccess] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [importPreview, setImportPreview] = useState<ImportPreview | null>(null)
+  const [importMode, setImportMode] = useState<ImportMode>('skip')
+  const [importing, setImporting] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -172,6 +181,76 @@ export default function Products({
     }
   }
 
+  async function handleExport() {
+    const api = getElectronApi()
+    if (!api) return
+    setBusy(true)
+    setSuccess(null)
+    setError(null)
+    try {
+      const result = await api.exportProducts()
+      if (!result.canceled && result.ok) setSuccess('Products exported.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Export failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleDownloadTemplate() {
+    const api = getElectronApi()
+    if (!api) return
+    setBusy(true)
+    setSuccess(null)
+    setError(null)
+    try {
+      const result = await api.downloadProductTemplate()
+      if (!result.canceled && result.ok) setSuccess('Template downloaded.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Download failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleImportOpen() {
+    const api = getElectronApi()
+    if (!api) return
+    setSuccess(null)
+    setError(null)
+    try {
+      const preview = await api.importProductsPreview()
+      if (preview) {
+        setImportPreview(preview)
+        setImportMode('skip')
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Import failed')
+    }
+  }
+
+  async function handleImportConfirm() {
+    const api = getElectronApi()
+    if (!api || !importPreview) return
+    setImporting(true)
+    setError(null)
+    try {
+      const result = await api.importProductsConfirm({
+        rows: importPreview.validRows,
+        mode: importMode,
+      })
+      setImportPreview(null)
+      setSuccess(
+        `${result.inserted} added, ${result.updated} updated, ${result.skipped} skipped`,
+      )
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Import failed')
+    } finally {
+      setImporting(false)
+    }
+  }
+
   // A product saved before categories existed may hold a value that is no
   // longer in the list; keep it selectable so editing does not drop it.
   const categoryNames = categories.map((c) => c.name)
@@ -183,21 +262,53 @@ export default function Products({
   return (
     <div className="min-h-screen bg-slate-50 p-6 dark:bg-zinc-950">
       <div className="mx-auto max-w-5xl">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-semibold text-slate-900 dark:text-zinc-100">Products</h1>
-          <button
-            type="button"
-            onClick={openAdd}
-            disabled={!getElectronApi()}
-            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
-          >
-            Add Product
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleImportOpen()}
+              disabled={busy || !getElectronApi()}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
+            >
+              Import from Excel
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleExport()}
+              disabled={busy || !getElectronApi()}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
+            >
+              Export to Excel
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleDownloadTemplate()}
+              disabled={busy || !getElectronApi()}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
+            >
+              Download Template
+            </button>
+            <button
+              type="button"
+              onClick={openAdd}
+              disabled={!getElectronApi()}
+              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+            >
+              Add Product
+            </button>
+          </div>
         </div>
 
         {error && (
           <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
             {error}
+          </p>
+        )}
+
+        {success && (
+          <p className="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-2 text-sm text-green-800 dark:border-green-800 dark:bg-green-900/30 dark:text-green-200">
+            {success}
           </p>
         )}
 
@@ -368,6 +479,124 @@ export default function Products({
                 </button>
               </div>
             </form>
+          </div>
+        )}
+
+        {importPreview && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+            <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white dark:bg-zinc-900 p-6 shadow-lg">
+              <h2 className="mb-1 text-lg font-semibold text-slate-900 dark:text-zinc-100">
+                Import Products
+              </h2>
+              <p className="mb-4 text-sm text-slate-600 dark:text-zinc-400">
+                {importPreview.validRows.length} valid row
+                {importPreview.validRows.length === 1 ? '' : 's'} found.
+              </p>
+
+              {importPreview.errors.length > 0 && (
+                <div className="mb-4 max-h-40 overflow-y-auto rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
+                  <p className="mb-1 font-medium">Errors</p>
+                  <ul className="list-inside list-disc space-y-0.5">
+                    {importPreview.errors.map((err, i) => (
+                      <li key={i}>
+                        Row {err.row}: {err.reason}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {importPreview.validRows.length > 0 && (
+                <>
+                  <div className="mb-4 overflow-hidden rounded-lg border border-slate-200 dark:border-zinc-800">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-slate-200 dark:border-zinc-800 bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-400">
+                        <tr>
+                          <th className="px-3 py-2 font-medium">Name</th>
+                          <th className="px-3 py-2 font-medium">Barcode</th>
+                          <th className="px-3 py-2 font-medium">Category</th>
+                          <th className="px-3 py-2 font-medium text-right">Sale Price</th>
+                          <th className="px-3 py-2 font-medium text-right">Stock</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {importPreview.validRows.slice(0, 10).map((row, i) => (
+                          <tr
+                            key={i}
+                            className="border-b border-slate-100 dark:border-zinc-800"
+                          >
+                            <td className="px-3 py-2 font-medium text-slate-900 dark:text-zinc-100">
+                              {row.name}
+                            </td>
+                            <td className="px-3 py-2 font-mono text-slate-600 dark:text-zinc-400">
+                              {row.barcode || '—'}
+                            </td>
+                            <td className="px-3 py-2 text-slate-600 dark:text-zinc-400">
+                              {row.category || '—'}
+                            </td>
+                            <td className="px-3 py-2 text-right dark:text-zinc-100">
+                              {formatPKR(row.sale_price)}
+                            </td>
+                            <td className="px-3 py-2 text-right dark:text-zinc-100">
+                              {row.stock_qty}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {importPreview.validRows.length > 10 && (
+                      <p className="border-t border-slate-200 dark:border-zinc-800 px-3 py-2 text-xs text-slate-500 dark:text-zinc-400">
+                        …and {importPreview.validRows.length - 10} more.
+                      </p>
+                    )}
+                  </div>
+
+                  <fieldset className="mb-4">
+                    <legend className="mb-2 text-sm text-slate-700 dark:text-zinc-400">
+                      On duplicate barcode
+                    </legend>
+                    <label className="mr-4 text-sm text-slate-700 dark:text-zinc-300">
+                      <input
+                        type="radio"
+                        name="import-mode"
+                        checked={importMode === 'skip'}
+                        onChange={() => setImportMode('skip')}
+                        className="mr-1"
+                      />
+                      Skip existing
+                    </label>
+                    <label className="text-sm text-slate-700 dark:text-zinc-300">
+                      <input
+                        type="radio"
+                        name="import-mode"
+                        checked={importMode === 'update'}
+                        onChange={() => setImportMode('update')}
+                        className="mr-1"
+                      />
+                      Update price/stock/category
+                    </label>
+                  </fieldset>
+                </>
+              )}
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setImportPreview(null)}
+                  className="rounded-lg px-4 py-2 text-sm text-slate-700 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 dark:bg-zinc-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleImportConfirm()}
+                  disabled={importing || importPreview.validRows.length === 0}
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+                >
+                  {importing ? 'Importing…' : 'Confirm Import'}
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </div>

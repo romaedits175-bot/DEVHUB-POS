@@ -1,7 +1,8 @@
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import ExcelJS from "exceljs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const isDev = !app.isPackaged;
@@ -510,6 +511,579 @@ function registerCustomerHandlers() {
   });
 }
 
+// ---------- Excel export / import ----------
+
+function focusedWindow() {
+  return (
+    BrowserWindow.getFocusedWindow() ??
+    BrowserWindow.getAllWindows()[0] ??
+    undefined
+  );
+}
+
+function showSaveDialog(win, options) {
+  return win
+    ? dialog.showSaveDialog(win, options)
+    : dialog.showSaveDialog(options);
+}
+
+function showOpenDialog(win, options) {
+  return win
+    ? dialog.showOpenDialog(win, options)
+    : dialog.showOpenDialog(options);
+}
+
+function todayStamp() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function formatLocalDateTime(value) {
+  const d = new Date(toIsoTimestamp(value));
+  if (Number.isNaN(d.getTime())) return value ?? "";
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+async function saveWorkbook(workbook, defaultName) {
+  const result = await showSaveDialog(focusedWindow(), {
+    title: "Save Excel file",
+    defaultPath: defaultName,
+    filters: [{ name: "Excel Workbook", extensions: ["xlsx"] }],
+  });
+  if (result.canceled || !result.filePath) return { ok: false, canceled: true };
+  const buffer = await workbook.xlsx.writeBuffer();
+  fs.writeFileSync(result.filePath, buffer);
+  return { ok: true, canceled: false, path: result.filePath };
+}
+
+// columns: [{ header, key, numFmt?, text? }]
+function buildSheet(worksheet, columns, rows) {
+  worksheet.addRow(columns.map((c) => c.header));
+  for (const row of rows) {
+    worksheet.addRow(columns.map((c) => row[c.key]));
+  }
+  columns.forEach((c, i) => {
+    const col = worksheet.getColumn(i + 1);
+    if (c.numFmt) col.numFmt = c.numFmt;
+    if (c.text) col.numFmt = "@";
+  });
+  const header = worksheet.getRow(1);
+  header.font = { bold: true };
+  worksheet.views = [{ state: "frozen", ySplit: 1 }];
+  for (let c = 1; c <= worksheet.columnCount; c++) {
+    const col = worksheet.getColumn(c);
+    let max = 0;
+    col.eachCell({ includeEmpty: false }, (cell) => {
+      if (cell.value == null) return;
+      const len = String(cell.value).length;
+      if (len > max) max = len;
+    });
+    col.width = Math.max(10, Math.min(max + 2, 42));
+  }
+}
+
+function cellString(value) {
+  if (value == null) return "";
+  if (typeof value === "string") return value;
+  if (typeof value === "number") return String(value);
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === "object") {
+    if (Array.isArray(value.richText)) {
+      return value.richText.map((part) => part.text ?? "").join("");
+    }
+    if (value.result != null) return cellString(value.result);
+    if (value.text != null) return String(value.text);
+    return String(value);
+  }
+  return String(value);
+}
+
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(field);
+      field = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(field);
+      field = "";
+      rows.push(row);
+      row = [];
+    } else {
+      field += ch;
+    }
+  }
+  if (field !== "" || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+  if (rows.length && rows[0].length && rows[0][0].charCodeAt(0) === 0xfeff) {
+    rows[0][0] = rows[0][0].slice(1);
+  }
+  const headers = rows[0] ?? [];
+  return { headers, rows: rows.slice(1) };
+}
+
+async function readSpreadsheet(filePath) {
+  const ext = path.extname(filePath).toLowerCase();
+  if (ext === ".csv") {
+    return parseCsv(fs.readFileSync(filePath, "utf8"));
+  }
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.readFile(filePath);
+  const worksheet = workbook.worksheets[0];
+  if (!worksheet) return { headers: [], rows: [] };
+  const maxCol = worksheet.columnCount || 1;
+  const grid = [];
+  worksheet.eachRow({ includeEmpty: false }, (row) => {
+    const values = [];
+    for (let c = 1; c <= maxCol; c++) {
+      const v = row.getCell(c).value;
+      values.push(v == null ? "" : cellString(v));
+    }
+    grid.push(values);
+  });
+  const headers = grid[0] ?? [];
+  return { headers, rows: grid.slice(1) };
+}
+
+function normHeader(value) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+const PRODUCT_HEADER_KEYS = {
+  name: "name",
+  barcode: "barcode",
+  category: "category",
+  "cost price": "cost_price",
+  "sale price": "sale_price",
+  "stock qty": "stock_qty",
+  "low stock threshold": "low_stock_threshold",
+};
+
+function parseNumber(value) {
+  if (typeof value === "number") return Number.isFinite(value) ? value : NaN;
+  let text = cellString(value).trim();
+  text = text.replace(/^rs\.?\s*/i, "");
+  text = text.replace(/,/g, "");
+  if (text === "") return NaN;
+  const n = Number(text);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+function parseWholeNumber(value) {
+  const n = parseNumber(value);
+  return Number.isInteger(n) ? n : NaN;
+}
+
+function validateImportRows(headers, rows) {
+  const colIndex = {};
+  headers.forEach((h, i) => {
+    const key = PRODUCT_HEADER_KEYS[normHeader(h)];
+    if (key && colIndex[key] == null) colIndex[key] = i;
+  });
+
+  if (colIndex.name == null) {
+    return {
+      validRows: [],
+      errors: [{ row: 0, reason: 'Missing required column "Name"' }],
+    };
+  }
+
+  const validRows = [];
+  const errors = [];
+  const seenBarcodes = new Map();
+
+  rows.forEach((rowVals, i) => {
+    const rowNum = i + 2;
+    const get = (idx) =>
+      idx != null && idx >= 0 && idx < rowVals.length ? rowVals[idx] : "";
+
+    const name = get(colIndex.name).trim();
+    if (!name) {
+      errors.push({ row: rowNum, reason: "Name is required" });
+      return;
+    }
+
+    const barcode = get(colIndex.barcode).trim() || undefined;
+
+    const costRaw = get(colIndex.cost_price);
+    const cost = parseNumber(costRaw);
+    if (costRaw.trim() === "" || !Number.isFinite(cost)) {
+      errors.push({ row: rowNum, reason: "Cost Price must be a number" });
+      return;
+    }
+    if (cost < 0) {
+      errors.push({ row: rowNum, reason: "Cost Price must be >= 0" });
+      return;
+    }
+
+    const saleRaw = get(colIndex.sale_price);
+    const sale = parseNumber(saleRaw);
+    if (saleRaw.trim() === "" || !Number.isFinite(sale)) {
+      errors.push({ row: rowNum, reason: "Sale Price must be a number" });
+      return;
+    }
+    if (sale < 0) {
+      errors.push({ row: rowNum, reason: "Sale Price must be >= 0" });
+      return;
+    }
+
+    let stock = 0;
+    const stockRaw = get(colIndex.stock_qty);
+    if (stockRaw.trim() !== "") {
+      const n = parseWholeNumber(stockRaw);
+      if (!Number.isFinite(n) || n < 0) {
+        errors.push({
+          row: rowNum,
+          reason: "Stock Qty must be a whole number >= 0",
+        });
+        return;
+      }
+      stock = n;
+    }
+
+    let threshold = 5;
+    const thresholdRaw = get(colIndex.low_stock_threshold);
+    if (thresholdRaw.trim() !== "") {
+      const n = parseWholeNumber(thresholdRaw);
+      if (!Number.isFinite(n) || n < 0) {
+        errors.push({
+          row: rowNum,
+          reason: "Low Stock Threshold must be a whole number >= 0",
+        });
+        return;
+      }
+      threshold = n;
+    }
+
+    const category = get(colIndex.category).trim() || undefined;
+
+    if (barcode) {
+      const norm = barcode.toLowerCase();
+      if (seenBarcodes.has(norm)) {
+        errors.push({
+          row: rowNum,
+          reason: `Duplicate barcode "${barcode}" (also in row ${seenBarcodes.get(norm)})`,
+        });
+        return;
+      }
+      seenBarcodes.set(norm, rowNum);
+    }
+
+    validRows.push({
+      name,
+      barcode,
+      category,
+      cost_price: cost,
+      sale_price: sale,
+      stock_qty: stock,
+      low_stock_threshold: threshold,
+    });
+  });
+
+  return { validRows, errors };
+}
+
+function registerExcelHandlers() {
+  ipcMain.handle("export-products", async () => {
+    const products = db
+      .prepare(
+        `SELECT name, barcode, category, cost_price, sale_price, stock_qty, low_stock_threshold
+         FROM products ORDER BY name COLLATE NOCASE`,
+      )
+      .all();
+    const workbook = new ExcelJS.Workbook();
+    buildSheet(
+      workbook.addWorksheet("Products"),
+      [
+        { header: "Name", key: "name" },
+        { header: "Barcode", key: "barcode", text: true },
+        { header: "Category", key: "category" },
+        { header: "Cost Price", key: "cost_price", numFmt: "#,##0.00" },
+        { header: "Sale Price", key: "sale_price", numFmt: "#,##0.00" },
+        { header: "Stock Qty", key: "stock_qty", numFmt: "#,##0" },
+        {
+          header: "Low Stock Threshold",
+          key: "low_stock_threshold",
+          numFmt: "#,##0",
+        },
+      ],
+      products.map((p) => ({
+        name: p.name,
+        barcode: p.barcode ?? "",
+        category: p.category ?? "",
+        cost_price: p.cost_price,
+        sale_price: p.sale_price,
+        stock_qty: p.stock_qty,
+        low_stock_threshold: p.low_stock_threshold ?? 5,
+      })),
+    );
+    return saveWorkbook(workbook, `products-${todayStamp()}.xlsx`);
+  });
+
+  ipcMain.handle("export-sales", async (_event, range) => {
+    const from = typeof range?.from === "string" ? range.from : "";
+    const to = typeof range?.to === "string" ? range.to : "";
+    const search = typeof range?.search === "string" ? range.search.trim() : "";
+
+    const clauses = [];
+    const args = [];
+    if (from) {
+      clauses.push("date(s.created_at, 'localtime') >= ?");
+      args.push(from);
+    }
+    if (to) {
+      clauses.push("date(s.created_at, 'localtime') <= ?");
+      args.push(to);
+    }
+    if (search) {
+      clauses.push("s.invoice_number LIKE ?");
+      args.push(`%${search}%`);
+    }
+    const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+
+    const sales = db
+      .prepare(
+        `SELECT s.invoice_number, s.created_at, c.name AS customer, s.payment_method,
+                s.subtotal, s.discount, s.tax, s.total, s.paid_amount, s.due_amount
+         FROM sales s
+         LEFT JOIN customers c ON c.id = s.customer_id
+         ${where}
+         ORDER BY s.id DESC`,
+      )
+      .all(...args);
+
+    const items = db
+      .prepare(
+        `SELECT s.invoice_number, si.product_name, si.quantity, si.unit_price, si.line_total
+         FROM sale_items si
+         JOIN sales s ON s.id = si.sale_id
+         ${where}
+         ORDER BY s.id DESC, si.id`,
+      )
+      .all(...args);
+
+    const workbook = new ExcelJS.Workbook();
+    buildSheet(
+      workbook.addWorksheet("Sales"),
+      [
+        { header: "Invoice", key: "invoice_number" },
+        { header: "Date", key: "date" },
+        { header: "Customer", key: "customer" },
+        { header: "Payment Method", key: "payment_method" },
+        { header: "Subtotal", key: "subtotal", numFmt: "#,##0.00" },
+        { header: "Discount", key: "discount", numFmt: "#,##0.00" },
+        { header: "Tax", key: "tax", numFmt: "#,##0.00" },
+        { header: "Total", key: "total", numFmt: "#,##0.00" },
+        { header: "Paid", key: "paid", numFmt: "#,##0.00" },
+        { header: "Due", key: "due", numFmt: "#,##0.00" },
+      ],
+      sales.map((s) => ({
+        invoice_number: s.invoice_number ?? "",
+        date: formatLocalDateTime(s.created_at),
+        customer: s.customer ?? "",
+        payment_method: s.payment_method ?? "",
+        subtotal: s.subtotal,
+        discount: s.discount,
+        tax: s.tax,
+        total: s.total,
+        paid: s.paid_amount,
+        due: s.due_amount,
+      })),
+    );
+    buildSheet(
+      workbook.addWorksheet("Items"),
+      [
+        { header: "Invoice", key: "invoice_number" },
+        { header: "Product", key: "product" },
+        { header: "Qty", key: "qty", numFmt: "#,##0" },
+        { header: "Unit Price", key: "unit_price", numFmt: "#,##0.00" },
+        { header: "Line Total", key: "line_total", numFmt: "#,##0.00" },
+      ],
+      items.map((i) => ({
+        invoice_number: i.invoice_number ?? "",
+        product: i.product_name ?? "",
+        qty: i.quantity,
+        unit_price: i.unit_price,
+        line_total: i.line_total,
+      })),
+    );
+    return saveWorkbook(workbook, `sales-${todayStamp()}.xlsx`);
+  });
+
+  ipcMain.handle("export-customers", async () => {
+    const customers = db
+      .prepare(
+        "SELECT name, phone, total_due FROM customers ORDER BY name COLLATE NOCASE",
+      )
+      .all();
+    const workbook = new ExcelJS.Workbook();
+    buildSheet(
+      workbook.addWorksheet("Customers"),
+      [
+        { header: "Name", key: "name" },
+        { header: "Phone", key: "phone", text: true },
+        { header: "Total Due", key: "total_due", numFmt: "#,##0.00" },
+      ],
+      customers.map((c) => ({
+        name: c.name ?? "",
+        phone: c.phone ?? "",
+        total_due: c.total_due,
+      })),
+    );
+    return saveWorkbook(workbook, `customers-${todayStamp()}.xlsx`);
+  });
+
+  ipcMain.handle("download-product-template", async () => {
+    const workbook = new ExcelJS.Workbook();
+    buildSheet(
+      workbook.addWorksheet("Products"),
+      [
+        { header: "Name", key: "name" },
+        { header: "Barcode", key: "barcode", text: true },
+        { header: "Category", key: "category" },
+        { header: "Cost Price", key: "cost_price", numFmt: "#,##0.00" },
+        { header: "Sale Price", key: "sale_price", numFmt: "#,##0.00" },
+        { header: "Stock Qty", key: "stock_qty", numFmt: "#,##0" },
+        {
+          header: "Low Stock Threshold",
+          key: "low_stock_threshold",
+          numFmt: "#,##0",
+        },
+      ],
+      [
+        {
+          name: "Sample Rice 1kg",
+          barcode: "8964001234567",
+          category: "Groceries",
+          cost_price: 120,
+          sale_price: 150,
+          stock_qty: 20,
+          low_stock_threshold: 5,
+        },
+        {
+          name: "Sample Cooking Oil 1L",
+          barcode: "8964007654321",
+          category: "Groceries",
+          cost_price: 450,
+          sale_price: 520,
+          stock_qty: 10,
+          low_stock_threshold: 5,
+        },
+      ],
+    );
+    return saveWorkbook(workbook, `product-template-${todayStamp()}.xlsx`);
+  });
+
+  ipcMain.handle("import-products-preview", async () => {
+    const result = await showOpenDialog(focusedWindow(), {
+      title: "Import Products",
+      properties: ["openFile"],
+      filters: [{ name: "Spreadsheets", extensions: ["xlsx", "xls", "csv"] }],
+    });
+    if (result.canceled || !result.filePaths.length) return null;
+    const { headers, rows } = await readSpreadsheet(result.filePaths[0]);
+    return validateImportRows(headers, rows);
+  });
+
+  ipcMain.handle("import-products-confirm", (_event, payload) => {
+    const rows = Array.isArray(payload?.rows) ? payload.rows : [];
+    const mode = payload?.mode === "update" ? "update" : "skip";
+    if (rows.length === 0) return { inserted: 0, updated: 0, skipped: 0 };
+
+    const run = db.transaction(() => {
+      let inserted = 0;
+      let updated = 0;
+      let skipped = 0;
+
+      const ensureCategory = db.prepare(
+        "INSERT OR IGNORE INTO categories (name) VALUES (?)",
+      );
+      const findByBarcode = db.prepare(
+        "SELECT id FROM products WHERE LOWER(barcode) = LOWER(?)",
+      );
+      const insertProduct = db.prepare(
+        `INSERT INTO products (name, barcode, category, cost_price, sale_price, stock_qty, low_stock_threshold)
+         VALUES (@name, @barcode, @category, @cost_price, @sale_price, @stock_qty, @low_stock_threshold)`,
+      );
+      const updateProduct = db.prepare(
+        `UPDATE products SET
+           category = @category,
+           cost_price = @cost_price,
+           sale_price = @sale_price,
+           stock_qty = @stock_qty,
+           low_stock_threshold = @low_stock_threshold
+         WHERE id = @id`,
+      );
+
+      for (const row of rows) {
+        const barcode = String(row.barcode ?? "").trim() || null;
+        const category = String(row.category ?? "").trim() || null;
+        if (category) ensureCategory.run(category);
+
+        if (barcode) {
+          const existing = findByBarcode.get(barcode);
+          if (existing) {
+            if (mode === "update") {
+              updateProduct.run({
+                id: existing.id,
+                category,
+                cost_price: Number(row.cost_price ?? 0),
+                sale_price: Number(row.sale_price ?? 0),
+                stock_qty: Number(row.stock_qty ?? 0),
+                low_stock_threshold: Number(row.low_stock_threshold ?? 5),
+              });
+              updated++;
+            } else {
+              skipped++;
+            }
+            continue;
+          }
+        }
+
+        insertProduct.run({
+          name: String(row.name).trim(),
+          barcode,
+          category,
+          cost_price: Number(row.cost_price ?? 0),
+          sale_price: Number(row.sale_price ?? 0),
+          stock_qty: Number(row.stock_qty ?? 0),
+          low_stock_threshold: Number(row.low_stock_threshold ?? 5),
+        });
+        inserted++;
+      }
+
+      return { inserted, updated, skipped };
+    });
+
+    return run();
+  });
+}
+
 function createWindow() {
   if (!fs.existsSync(preloadPath)) {
     console.error("[electron] Preload script missing:", preloadPath);
@@ -576,6 +1150,7 @@ app.whenReady().then(async () => {
     registerDashboardHandlers();
     registerSettingsHandlers();
     registerCustomerHandlers();
+    registerExcelHandlers();
   } catch (err) {
     console.error("[electron] Database init failed:", err);
   }

@@ -41,6 +41,13 @@ function formatDateTime(value: string): string {
   return `${date} ${time}`
 }
 
+function toLocalDateString(d: Date): string {
+  const year = d.getFullYear()
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 export default function SalesHistory() {
   const [sales, setSales] = useState<SaleSummary[]>([])
   const [loading, setLoading] = useState(true)
@@ -51,6 +58,8 @@ export default function SalesHistory() {
   const [customTo, setCustomTo] = useState('')
   const [details, setDetails] = useState<SaleDetails | null>(null)
   const [deletingId, setDeletingId] = useState<number | null>(null)
+  const [success, setSuccess] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -144,17 +153,69 @@ export default function SalesHistory() {
     }
   }
 
+  async function handleExport() {
+    const api = getElectronApi()
+    if (!api) return
+    setExporting(true)
+    setSuccess(null)
+    setError(null)
+    try {
+      const now = new Date()
+      let from: string | undefined
+      let to: string | undefined
+      if (preset === 'today') {
+        from = toLocalDateString(startOfDay(now))
+        to = from
+      } else if (preset === 'week') {
+        from = toLocalDateString(startOfWeek(now))
+        to = toLocalDateString(now)
+      } else if (preset === 'month') {
+        from = toLocalDateString(startOfMonth(now))
+        to = toLocalDateString(now)
+      } else if (preset === 'custom') {
+        from = customFrom || undefined
+        to = customTo || undefined
+      }
+      const result = await api.exportSales({
+        from,
+        to,
+        search: search.trim() || undefined,
+      })
+      if (!result.canceled && result.ok) setSuccess('Sales exported.')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Export failed')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
     <>
       <div className="min-h-screen bg-slate-50 p-6 dark:bg-zinc-950">
         <div className="mx-auto max-w-5xl">
-          <h1 className="mb-4 text-2xl font-semibold text-slate-900 dark:text-zinc-100">
-            Sales History
-          </h1>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h1 className="text-2xl font-semibold text-slate-900 dark:text-zinc-100">
+              Sales History
+            </h1>
+            <button
+              type="button"
+              onClick={() => void handleExport()}
+              disabled={exporting || !getElectronApi()}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
+            >
+              {exporting ? 'Exporting…' : 'Export to Excel'}
+            </button>
+          </div>
 
           {error && (
             <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
               {error}
+            </p>
+          )}
+
+          {success && (
+            <p className="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-2 text-sm text-green-800 dark:border-green-800 dark:bg-green-900/30 dark:text-green-200">
+              {success}
             </p>
           )}
 

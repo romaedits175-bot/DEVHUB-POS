@@ -6,6 +6,14 @@ import type {
   PaymentInput,
 } from './types/customer.ts'
 import type { DashboardStats } from './types/dashboard.ts'
+import type {
+  ExportResult,
+  ImportMode,
+  ImportPreview,
+  ImportProductRow,
+  ImportResult,
+  SalesExportRange,
+} from './types/import.ts'
 import type { Product, ProductInput } from './types/product.ts'
 import type { Sale, SaleData, SaleDetails, SaleSummary } from './types/sale.ts'
 import type { Settings, SettingsInput } from './types/settings.ts'
@@ -41,6 +49,15 @@ declare global {
       deleteCustomer: (id: number) => Promise<{ ok: boolean }>
       getCustomerLedger: (customerId: number) => Promise<LedgerEntry[]>
       receivePayment: (payment: PaymentInput) => Promise<Customer>
+      exportProducts: () => Promise<ExportResult>
+      exportSales: (range?: SalesExportRange) => Promise<ExportResult>
+      exportCustomers: () => Promise<ExportResult>
+      downloadProductTemplate: () => Promise<ExportResult>
+      importProductsPreview: () => Promise<ImportPreview | null>
+      importProductsConfirm: (payload: {
+        rows: ImportProductRow[]
+        mode: ImportMode
+      }) => Promise<ImportResult>
     }
   }
 }
