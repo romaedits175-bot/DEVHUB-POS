@@ -146,14 +146,14 @@ export default function SalesHistory() {
 
   return (
     <>
-      <div className="min-h-screen bg-slate-50 p-6">
+      <div className="min-h-screen bg-slate-50 p-6 dark:bg-zinc-950">
         <div className="mx-auto max-w-5xl">
-          <h1 className="mb-4 text-2xl font-semibold text-slate-900">
+          <h1 className="mb-4 text-2xl font-semibold text-slate-900 dark:text-zinc-100">
             Sales History
           </h1>
 
           {error && (
-            <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">
+            <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
               {error}
             </p>
           )}
@@ -166,8 +166,8 @@ export default function SalesHistory() {
                 onClick={() => setPreset(p.id)}
                 className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
                   preset === p.id
-                    ? 'bg-slate-900 text-white'
-                    : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                    ? 'bg-slate-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                    : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800'
                 }`}
               >
                 {p.label}
@@ -177,19 +177,19 @@ export default function SalesHistory() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search invoice…"
-              className="ml-auto w-48 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+              className="ml-auto w-48 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-500"
             />
           </div>
 
           {preset === 'custom' && (
-            <div className="mb-4 flex items-center gap-4 text-sm text-slate-700">
+            <div className="mb-4 flex items-center gap-4 text-sm text-slate-700 dark:text-zinc-400">
               <label className="flex items-center gap-2">
                 From
                 <input
                   type="date"
                   value={customFrom}
                   onChange={(e) => setCustomFrom(e.target.value)}
-                  className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+                  className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-500"
                 />
               </label>
               <label className="flex items-center gap-2">
@@ -198,18 +198,18 @@ export default function SalesHistory() {
                   type="date"
                   value={customTo}
                   onChange={(e) => setCustomTo(e.target.value)}
-                  className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+                  className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-500"
                 />
               </label>
             </div>
           )}
 
           {loading ? (
-            <p className="text-slate-600">Loading…</p>
+            <p className="text-slate-600 dark:text-zinc-400">Loading…</p>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-100 text-slate-700">
+                <thead className="border-b border-slate-200 bg-slate-100 text-slate-700 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-400">
                   <tr>
                     <th className="px-4 py-3 font-medium">Invoice #</th>
                     <th className="px-4 py-3 font-medium">Date / Time</th>
@@ -223,18 +223,18 @@ export default function SalesHistory() {
                     <tr
                       key={s.id}
                       onClick={() => void openDetails(s.id)}
-                      className="cursor-pointer border-b border-slate-100 hover:bg-slate-50"
+                      className="cursor-pointer border-b border-slate-100 hover:bg-slate-50 dark:border-zinc-800 dark:hover:bg-zinc-800"
                     >
-                      <td className="px-4 py-3 font-mono font-medium text-slate-900">
+                      <td className="px-4 py-3 font-mono font-medium text-slate-900 dark:text-zinc-100">
                         {s.invoice_number}
                       </td>
-                      <td className="px-4 py-3 text-slate-600">
+                      <td className="px-4 py-3 text-slate-600 dark:text-zinc-400">
                         {formatDateTime(s.created_at)}
                       </td>
-                      <td className="px-4 py-3 font-medium text-slate-900">
+                      <td className="px-4 py-3 font-medium text-slate-900 dark:text-zinc-100">
                         {formatPKR(Number(s.total) || 0)}
                       </td>
-                      <td className="px-4 py-3 text-slate-600">
+                      <td className="px-4 py-3 text-slate-600 dark:text-zinc-400">
                         {s.payment_method}
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -245,7 +245,7 @@ export default function SalesHistory() {
                             void handleDelete(s.id)
                           }}
                           disabled={deletingId === s.id}
-                          className="text-red-600 hover:underline disabled:opacity-50"
+                          className="text-red-600 hover:underline disabled:opacity-50 dark:text-red-400"
                         >
                           Delete
                         </button>
@@ -256,7 +256,7 @@ export default function SalesHistory() {
                     <tr>
                       <td
                         colSpan={5}
-                        className="px-4 py-8 text-center text-slate-500"
+                        className="px-4 py-8 text-center text-slate-500 dark:text-zinc-400"
                       >
                         No sales found.
                       </td>
@@ -268,9 +268,9 @@ export default function SalesHistory() {
           )}
 
           {!loading && (
-            <p className="mt-3 text-sm text-slate-600">
+            <p className="mt-3 text-sm text-slate-600 dark:text-zinc-400">
               Showing {filtered.length} sale{filtered.length === 1 ? '' : 's'} —{' '}
-              Total: <span className="font-semibold text-slate-900">{formatPKR(total)}</span>
+              Total: <span className="font-semibold text-slate-900 dark:text-zinc-100">{formatPKR(total)}</span>
             </p>
           )}
         </div>
@@ -278,20 +278,20 @@ export default function SalesHistory() {
 
       {details && (
         <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="max-h-[90vh] w-[340px] overflow-y-auto rounded-xl bg-white p-4 shadow-lg">
+          <div className="max-h-[90vh] w-[340px] overflow-y-auto rounded-xl bg-white p-4 shadow-lg dark:bg-zinc-900">
             <Receipt sale={details.sale} items={details.items} />
             <div className="mt-4 flex gap-2">
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="flex-1 rounded-lg bg-slate-900 px-4 py-3 text-sm font-medium text-white hover:bg-slate-800"
+                className="flex-1 rounded-lg bg-slate-900 px-4 py-3 text-sm font-medium text-white hover:bg-slate-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
               >
                 Print
               </button>
               <button
                 type="button"
                 onClick={() => setDetails(null)}
-                className="flex-1 rounded-lg border border-slate-300 px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                className="flex-1 rounded-lg border border-slate-300 px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
               >
                 Close
               </button>

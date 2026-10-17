@@ -24,13 +24,13 @@ const emptyForm: FormState = {
 
 function stockRowClass(product: Product) {
   const threshold = product.low_stock_threshold ?? 5
-  if (product.stock_qty <= 0) return 'bg-red-50'
-  if (product.stock_qty <= threshold) return 'bg-amber-50'
+  if (product.stock_qty <= 0) return 'bg-red-50 dark:bg-red-900/20'
+  if (product.stock_qty <= threshold) return 'bg-amber-50 dark:bg-amber-900/20'
   return ''
 }
 
 function inputClass() {
-  return 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500'
+  return 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-500'
 }
 
 type ProductsProps = {
@@ -181,32 +181,32 @@ export default function Products({
       : categoryNames
 
   return (
-    <div className="min-h-screen bg-slate-50 p-6">
+    <div className="min-h-screen bg-slate-50 p-6 dark:bg-zinc-950">
       <div className="mx-auto max-w-5xl">
         <div className="mb-4 flex items-center justify-between">
-          <h1 className="text-2xl font-semibold text-slate-900">Products</h1>
+          <h1 className="text-2xl font-semibold text-slate-900 dark:text-zinc-100">Products</h1>
           <button
             type="button"
             onClick={openAdd}
             disabled={!getElectronApi()}
-            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
           >
             Add Product
           </button>
         </div>
 
         {error && (
-          <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">
+          <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
             {error}
           </p>
         )}
 
         {loading ? (
-          <p className="text-slate-600">Loading…</p>
+          <p className="text-slate-600 dark:text-zinc-400">Loading…</p>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-100 text-slate-700">
+              <thead className="border-b border-slate-200 dark:border-zinc-800 bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-400">
                 <tr>
                   <th className="px-4 py-3 font-medium">Name</th>
                   <th className="px-4 py-3 font-medium">Barcode</th>
@@ -219,30 +219,30 @@ export default function Products({
                 {products.map((p) => (
                   <tr
                     key={p.id}
-                    className={`border-b border-slate-100 ${stockRowClass(p)}`}
+                    className={`border-b border-slate-100 dark:border-zinc-800 ${stockRowClass(p)}`}
                   >
-                    <td className="px-4 py-3 font-medium text-slate-900">
+                    <td className="px-4 py-3 font-medium text-slate-900 dark:text-zinc-100">
                       {p.name}
                     </td>
-                    <td className="px-4 py-3 font-mono text-slate-600">
+                    <td className="px-4 py-3 font-mono text-slate-600 dark:text-zinc-400">
                       {p.barcode || '—'}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 dark:text-zinc-100">
                       {formatPKR(Number(p.sale_price) || 0)}
                     </td>
-                    <td className="px-4 py-3">{p.stock_qty}</td>
+                    <td className="px-4 py-3 dark:text-zinc-100">{p.stock_qty}</td>
                     <td className="space-x-2 px-4 py-3 text-right">
                       <button
                         type="button"
                         onClick={() => openEdit(p)}
-                        className="text-slate-700 hover:underline"
+                        className="text-slate-700 dark:text-zinc-400 hover:underline"
                       >
                         Edit
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleDelete(p.id)}
-                        className="text-red-600 hover:underline"
+                        className="text-red-600 dark:text-red-400 hover:underline"
                       >
                         Delete
                       </button>
@@ -253,7 +253,7 @@ export default function Products({
                   <tr>
                     <td
                       colSpan={5}
-                      className="px-4 py-8 text-center text-slate-500"
+                      className="px-4 py-8 text-center text-slate-500 dark:text-zinc-400"
                     >
                       No products yet. Add your first product.
                     </td>
@@ -268,13 +268,13 @@ export default function Products({
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
             <form
               onSubmit={(e) => void handleSubmit(e)}
-              className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-6 shadow-lg"
+              className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white dark:bg-zinc-900 p-6 shadow-lg"
             >
-              <h2 className="mb-4 text-lg font-semibold text-slate-900">
+              <h2 className="mb-4 text-lg font-semibold text-slate-900 dark:text-zinc-100">
                 {editingId == null ? 'Add Product' : 'Edit Product'}
               </h2>
 
-              <label className="mb-3 block text-sm text-slate-700">
+              <label className="mb-3 block text-sm text-slate-700 dark:text-zinc-400">
                 Name *
                 <input
                   required
@@ -283,7 +283,7 @@ export default function Products({
                   className={inputClass()}
                 />
               </label>
-              <label className="mb-3 block text-sm text-slate-700">
+              <label className="mb-3 block text-sm text-slate-700 dark:text-zinc-400">
                 Barcode
                 <input
                   value={form.barcode}
@@ -297,12 +297,12 @@ export default function Products({
                   className={inputClass()}
                 />
                 {barcodeError && (
-                  <span className="mt-1 block text-xs text-red-600">
+                  <span className="mt-1 block text-xs text-red-600 dark:text-red-400">
                     {barcodeError}
                   </span>
                 )}
               </label>
-              <label className="mb-3 block text-sm text-slate-700">
+              <label className="mb-3 block text-sm text-slate-700 dark:text-zinc-400">
                 Category
                 <select
                   value={form.category}
@@ -317,7 +317,7 @@ export default function Products({
                   ))}
                 </select>
               </label>
-              <label className="mb-3 block text-sm text-slate-700">
+              <label className="mb-3 block text-sm text-slate-700 dark:text-zinc-400">
                 Cost price
                 <input
                   type="number"
@@ -328,7 +328,7 @@ export default function Products({
                   className={inputClass()}
                 />
               </label>
-              <label className="mb-3 block text-sm text-slate-700">
+              <label className="mb-3 block text-sm text-slate-700 dark:text-zinc-400">
                 Sale price
                 <input
                   type="number"
@@ -339,7 +339,7 @@ export default function Products({
                   className={inputClass()}
                 />
               </label>
-              <label className="mb-6 block text-sm text-slate-700">
+              <label className="mb-6 block text-sm text-slate-700 dark:text-zinc-400">
                 Stock qty
                 <input
                   type="number"
@@ -355,14 +355,14 @@ export default function Products({
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-lg px-4 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                  className="rounded-lg px-4 py-2 text-sm text-slate-700 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 dark:bg-zinc-800"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
                 >
                   {saving ? 'Saving…' : 'Save'}
                 </button>

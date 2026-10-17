@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+.dark {
+  color-scheme: dark;
+}
+
 .print-only {
   display: none;
 }
@@ -20,5 +26,11 @@
 
   .print-only {
     display: block !important;
+  }
+
+  .print-only,
+  .print-only * {
+    background: #fff !important;
+    color: #000 !important;
   }
 }

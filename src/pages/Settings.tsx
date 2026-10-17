@@ -3,7 +3,7 @@ import type { Settings, SettingsInput } from '../types/settings.ts'
 import { getElectronApi } from '../lib/electronApi.ts'
 
 function inputClass() {
-  return 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500'
+  return 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-500'
 }
 
 export default function SettingsPage() {
@@ -91,29 +91,29 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 p-6">
+    <div className="min-h-screen bg-slate-50 p-6 dark:bg-zinc-950">
       <div className="mx-auto max-w-xl">
-        <h1 className="mb-4 text-2xl font-semibold text-slate-900">Settings</h1>
+        <h1 className="mb-4 text-2xl font-semibold text-slate-900 dark:text-zinc-100">Settings</h1>
 
         {error && (
-          <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">
+          <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
             {error}
           </p>
         )}
         {success && (
-          <p className="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-2 text-sm text-green-800">
+          <p className="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-2 text-sm text-green-800 dark:border-green-800 dark:bg-green-900/30 dark:text-green-200">
             Settings saved.
           </p>
         )}
 
         {loading ? (
-          <p className="text-slate-600">Loading…</p>
+          <p className="text-slate-600 dark:text-zinc-400">Loading…</p>
         ) : (
           <form
             onSubmit={(e) => void handleSubmit(e)}
-            className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+            className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
           >
-            <label className="mb-3 block text-sm text-slate-700">
+            <label className="mb-3 block text-sm text-slate-700 dark:text-zinc-400">
               Shop Name
               <input
                 value={shopName}
@@ -121,7 +121,7 @@ export default function SettingsPage() {
                 className={inputClass()}
               />
             </label>
-            <label className="mb-3 block text-sm text-slate-700">
+            <label className="mb-3 block text-sm text-slate-700 dark:text-zinc-400">
               Address
               <input
                 value={shopAddress}
@@ -129,7 +129,7 @@ export default function SettingsPage() {
                 className={inputClass()}
               />
             </label>
-            <label className="mb-3 block text-sm text-slate-700">
+            <label className="mb-3 block text-sm text-slate-700 dark:text-zinc-400">
               Phone Number
               <input
                 value={shopPhone}
@@ -137,7 +137,7 @@ export default function SettingsPage() {
                 className={inputClass()}
               />
             </label>
-            <label className="mb-3 block text-sm text-slate-700">
+            <label className="mb-3 block text-sm text-slate-700 dark:text-zinc-400">
               Tax Percentage (%)
               <input
                 type="number"
@@ -148,7 +148,7 @@ export default function SettingsPage() {
                 className={inputClass()}
               />
             </label>
-            <label className="mb-6 block text-sm text-slate-700">
+            <label className="mb-6 block text-sm text-slate-700 dark:text-zinc-400">
               Receipt Footer Text
               <textarea
                 rows={2}
@@ -159,13 +159,13 @@ export default function SettingsPage() {
             </label>
 
             <div className="mb-6">
-              <p className="text-sm text-slate-700">Logo</p>
+              <p className="text-sm text-slate-700 dark:text-zinc-400">Logo</p>
               {logo ? (
                 <div className="mt-1 flex items-center gap-3">
                   <img
                     src={logo}
                     alt="Logo preview"
-                    className="h-20 w-20 rounded-lg border border-slate-200 object-contain"
+                    className="h-20 w-20 rounded-lg border border-slate-200 object-contain dark:border-zinc-800"
                   />
                   <button
                     type="button"
@@ -173,20 +173,20 @@ export default function SettingsPage() {
                       setLogo('')
                       if (fileRef.current) fileRef.current.value = ''
                     }}
-                    className="text-sm text-red-600 hover:underline"
+                    className="text-sm text-red-600 hover:underline dark:text-red-400"
                   >
                     Remove
                   </button>
                 </div>
               ) : (
-                <p className="mt-1 text-sm text-slate-500">No logo uploaded.</p>
+                <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">No logo uploaded.</p>
               )}
               <input
                 ref={fileRef}
                 type="file"
                 accept="image/*"
                 onChange={handleFile}
-                className="mt-2 block text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white hover:file:bg-slate-800"
+                className="mt-2 block text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white hover:file:bg-slate-800 dark:text-zinc-400 dark:file:bg-zinc-100 dark:file:text-zinc-900 dark:hover:file:bg-zinc-200"
               />
             </div>
 
@@ -194,7 +194,7 @@ export default function SettingsPage() {
               <button
                 type="submit"
                 disabled={saving || !getElectronApi()}
-                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
               >
                 {saving ? 'Saving…' : 'Save Settings'}
               </button>

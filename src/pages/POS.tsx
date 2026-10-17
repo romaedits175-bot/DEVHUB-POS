@@ -406,22 +406,22 @@ export default function POS({ onAddProduct }: POSProps) {
 
   return (
     <>
-      <div className="flex h-screen bg-slate-50">
+      <div className="flex h-screen bg-slate-50 dark:bg-zinc-950">
       {/* Left: product picker */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="border-b border-slate-200 bg-white p-3">
+        <div className="border-b border-slate-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
           <input
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleSearchKeyDown}
             placeholder="Search name or scan barcode…"
-            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-lg focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-lg focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-500"
           />
         </div>
 
         {scanError && (
-          <div className="mx-3 mt-3 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">
+          <div className="mx-3 mt-3 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
             <span>{scanError}</span>
             {notFoundCode && (
               <button
@@ -436,14 +436,14 @@ export default function POS({ onAddProduct }: POSProps) {
         )}
 
         {error && (
-          <p className="mx-3 mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">
+          <p className="mx-3 mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
             {error}
           </p>
         )}
 
         <div className="flex-1 overflow-y-auto p-3">
           {loading ? (
-            <p className="text-slate-600">Loading…</p>
+            <p className="text-slate-600 dark:text-zinc-400">Loading…</p>
           ) : (
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
               {filtered.map((p) => {
@@ -455,8 +455,8 @@ export default function POS({ onAddProduct }: POSProps) {
                     key={p.id}
                     className={`rounded-xl border p-3 shadow-sm transition ${
                       out
-                        ? 'border-slate-200 bg-slate-100 opacity-50'
-                        : 'border-slate-200 bg-white'
+                        ? 'border-slate-200 bg-slate-100 opacity-50 dark:border-zinc-800 dark:bg-zinc-900'
+                        : 'border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900'
                     }`}
                   >
                     <button
@@ -467,38 +467,38 @@ export default function POS({ onAddProduct }: POSProps) {
                         out ? 'cursor-not-allowed' : 'cursor-pointer'
                       }`}
                     >
-                      <p className="truncate font-medium text-slate-900">
+                      <p className="truncate font-medium text-slate-900 dark:text-zinc-100">
                         {p.name}
                       </p>
-                      <p className="mt-1 text-lg font-semibold text-slate-900">
+                      <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-zinc-100">
                         {formatPKR(Number(p.sale_price) || 0)}
                       </p>
                       <p
-                        className={`mt-1 text-xs ${out ? 'text-red-600' : 'text-slate-500'}`}
+                        className={`mt-1 text-xs ${out ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-zinc-400'}`}
                       >
                         {out ? 'Out of stock' : `Stock: ${p.stock_qty}`}
                       </p>
                     </button>
 
                     {cartQty > 0 && (
-                      <div className="mt-2 flex items-center justify-between rounded-lg border border-slate-200 p-1">
+                      <div className="mt-2 flex items-center justify-between rounded-lg border border-slate-200 p-1 dark:border-zinc-800">
                         <button
                           type="button"
                           onClick={() => changeQty(p.id, -1)}
                           disabled={cartQty <= 1}
-                          className="h-9 w-9 rounded-lg text-lg font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+                          className="h-9 w-9 rounded-lg text-lg font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:text-zinc-400 dark:hover:bg-zinc-800"
                           aria-label={`Decrease ${p.name}`}
                         >
                           −
                         </button>
-                        <span className="font-semibold text-slate-900">
+                        <span className="font-semibold text-slate-900 dark:text-zinc-100">
                           {cartQty}
                         </span>
                         <button
                           type="button"
                           onClick={() => changeQty(p.id, 1)}
                           disabled={p.stock_qty != null && cartQty >= p.stock_qty}
-                          className="h-9 w-9 rounded-lg text-lg font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+                          className="h-9 w-9 rounded-lg text-lg font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:text-zinc-400 dark:hover:bg-zinc-800"
                           aria-label={`Increase ${p.name}`}
                         >
                           +
@@ -509,7 +509,7 @@ export default function POS({ onAddProduct }: POSProps) {
                 )
               })}
               {filtered.length === 0 && !error && (
-                <p className="col-span-full py-8 text-center text-slate-500">
+                <p className="col-span-full py-8 text-center text-slate-500 dark:text-zinc-400">
                   No products match your search.
                 </p>
               )}
@@ -519,28 +519,28 @@ export default function POS({ onAddProduct }: POSProps) {
       </div>
 
       {/* Right: cart */}
-      <div className="flex w-96 shrink-0 flex-col border-l border-slate-200 bg-white">
-        <div className="flex items-center justify-between border-b border-slate-200 p-4">
-          <h2 className="text-lg font-semibold text-slate-900">Cart</h2>
+      <div className="flex w-96 shrink-0 flex-col border-l border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="flex items-center justify-between border-b border-slate-200 p-4 dark:border-zinc-800">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-zinc-100">Cart</h2>
           <button
             type="button"
             onClick={() => setCart([])}
             disabled={cart.length === 0}
-            className="text-sm text-red-600 hover:underline disabled:opacity-50"
+            className="text-sm text-red-600 hover:underline disabled:opacity-50 dark:text-red-400"
           >
             Clear
           </button>
         </div>
 
         {lastScanned && (
-          <p className="border-b border-slate-200 bg-emerald-50 px-4 py-1.5 text-sm font-medium text-emerald-700">
+          <p className="border-b border-slate-200 bg-emerald-50 px-4 py-1.5 text-sm font-medium text-emerald-700 dark:border-zinc-800 dark:bg-emerald-900/30 dark:text-emerald-300">
             Last scanned: {lastScanned}
           </p>
         )}
 
         <div className="flex-1 overflow-y-auto p-4">
           {cart.length === 0 ? (
-            <p className="py-8 text-center text-slate-500">
+            <p className="py-8 text-center text-slate-500 dark:text-zinc-400">
               No items yet. Tap a product to add it.
             </p>
           ) : (
@@ -548,16 +548,16 @@ export default function POS({ onAddProduct }: POSProps) {
               {cart.map((i) => (
                 <li
                   key={i.product_id}
-                  className="rounded-lg border border-slate-200 p-3"
+                  className="rounded-lg border border-slate-200 p-3 dark:border-zinc-800"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <p className="font-medium text-slate-900">
+                    <p className="font-medium text-slate-900 dark:text-zinc-100">
                       {i.product_name}
                     </p>
                     <button
                       type="button"
                       onClick={() => removeItem(i.product_id)}
-                      className="text-red-600 hover:underline"
+                      className="text-red-600 hover:underline dark:text-red-400"
                       aria-label={`Remove ${i.product_name}`}
                     >
                       ×
@@ -569,22 +569,22 @@ export default function POS({ onAddProduct }: POSProps) {
                         type="button"
                         onClick={() => changeQty(i.product_id, -1)}
                         disabled={i.quantity <= 1}
-                        className="h-9 w-9 rounded-lg border border-slate-300 text-lg font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+                        className="h-9 w-9 rounded-lg border border-slate-300 text-lg font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
                       >
                         −
                       </button>
-                      <span className="w-8 text-center text-lg font-semibold text-slate-900">
+                      <span className="w-8 text-center text-lg font-semibold text-slate-900 dark:text-zinc-100">
                         {i.quantity}
                       </span>
                       <button
                         type="button"
                         onClick={() => changeQty(i.product_id, 1)}
-                        className="h-9 w-9 rounded-lg border border-slate-300 text-lg font-semibold text-slate-700 hover:bg-slate-100"
+                        className="h-9 w-9 rounded-lg border border-slate-300 text-lg font-semibold text-slate-700 hover:bg-slate-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
                       >
                         +
                       </button>
                     </div>
-                    <p className="text-lg font-semibold text-slate-900">
+                    <p className="text-lg font-semibold text-slate-900 dark:text-zinc-100">
                       {formatPKR(i.quantity * i.unit_price)}
                     </p>
                   </div>
@@ -594,24 +594,24 @@ export default function POS({ onAddProduct }: POSProps) {
           )}
         </div>
 
-        <div className="space-y-3 border-t border-slate-200 p-4">
-          <div className="flex items-center justify-between text-sm text-slate-700">
+        <div className="space-y-3 border-t border-slate-200 p-4 dark:border-zinc-800">
+          <div className="flex items-center justify-between text-sm text-slate-700 dark:text-zinc-400">
             <span>Subtotal</span>
             <span className="font-medium">{formatPKR(subtotal)}</span>
           </div>
 
-          <div className="text-sm text-slate-700">
+          <div className="text-sm text-slate-700 dark:text-zinc-400">
             <div className="flex items-center justify-between gap-2">
               <span>Discount</span>
               <div className="flex items-center gap-2">
-                <div className="flex overflow-hidden rounded-lg border border-slate-300">
+                <div className="flex overflow-hidden rounded-lg border border-slate-300 dark:border-zinc-700">
                   <button
                     type="button"
                     onClick={() => setDiscountType('amount')}
                     className={`px-2 py-1 text-xs ${
                       discountType === 'amount'
-                        ? 'bg-slate-900 text-white'
-                        : 'bg-white text-slate-700 hover:bg-slate-100'
+                        ? 'bg-slate-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                        : 'bg-white text-slate-700 hover:bg-slate-100 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800'
                     }`}
                   >
                     Rs.
@@ -621,8 +621,8 @@ export default function POS({ onAddProduct }: POSProps) {
                     onClick={() => setDiscountType('percent')}
                     className={`px-2 py-1 text-xs ${
                       discountType === 'percent'
-                        ? 'bg-slate-900 text-white'
-                        : 'bg-white text-slate-700 hover:bg-slate-100'
+                        ? 'bg-slate-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                        : 'bg-white text-slate-700 hover:bg-slate-100 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800'
                     }`}
                   >
                     %
@@ -635,33 +635,33 @@ export default function POS({ onAddProduct }: POSProps) {
                   value={discountValue}
                   onChange={(e) => setDiscountValue(e.target.value)}
                   placeholder="0"
-                  className="w-24 rounded-lg border border-slate-300 px-2 py-1 text-right text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+                  className="w-24 rounded-lg border border-slate-300 px-2 py-1 text-right text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-500"
                 />
               </div>
             </div>
             {discountAmount > 0 && (
-              <p className="mt-1 text-right font-medium text-slate-900">
+              <p className="mt-1 text-right font-medium text-slate-900 dark:text-zinc-100">
                 − {formatPKR(discountAmount)}
               </p>
             )}
           </div>
 
-          <div className="flex items-center justify-between text-sm text-slate-700">
+          <div className="flex items-center justify-between text-sm text-slate-700 dark:text-zinc-400">
             <span>Tax ({taxPercent}%)</span>
             <span className="font-medium">{formatPKR(taxAmount)}</span>
           </div>
 
-          <div className="flex items-center justify-between border-t border-slate-200 pt-3">
-            <span className="text-base font-semibold text-slate-900">
+          <div className="flex items-center justify-between border-t border-slate-200 pt-3 dark:border-zinc-800">
+            <span className="text-base font-semibold text-slate-900 dark:text-zinc-100">
               Total
             </span>
-            <span className="text-2xl font-bold text-slate-900">
+            <span className="text-2xl font-bold text-slate-900 dark:text-zinc-100">
               {formatPKR(grandTotal)}
             </span>
           </div>
 
           <div>
-            <p className="mb-1 text-sm text-slate-700">Payment</p>
+            <p className="mb-1 text-sm text-slate-700 dark:text-zinc-400">Payment</p>
             <div className="grid grid-cols-2 gap-2">
               {paymentMethods.map((m) => (
                 <button
@@ -670,8 +670,8 @@ export default function POS({ onAddProduct }: POSProps) {
                   onClick={() => setPaymentMethod(m)}
                   className={`rounded-lg border px-3 py-2 text-sm font-medium ${
                     paymentMethod === m
-                      ? 'border-slate-900 bg-slate-900 text-white'
-                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                      ? 'border-slate-900 bg-slate-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
+                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800'
                   }`}
                 >
                   {m}
@@ -681,12 +681,12 @@ export default function POS({ onAddProduct }: POSProps) {
           </div>
 
           {paymentMethod === 'Udhaar' && (
-            <div className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm">
-              <p className="font-medium text-slate-700">Customer</p>
+            <div className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-zinc-800">
+              <p className="font-medium text-slate-700 dark:text-zinc-400">Customer</p>
 
               {selectedCustomer ? (
-                <div className="flex items-center justify-between rounded-lg bg-slate-100 px-3 py-2">
-                  <span className="font-medium text-slate-900">
+                <div className="flex items-center justify-between rounded-lg bg-slate-100 px-3 py-2 dark:bg-zinc-800">
+                  <span className="font-medium text-slate-900 dark:text-zinc-100">
                     {selectedCustomer.name}
                     {selectedCustomer.phone
                       ? ` · ${selectedCustomer.phone}`
@@ -695,7 +695,7 @@ export default function POS({ onAddProduct }: POSProps) {
                   <button
                     type="button"
                     onClick={() => setSelectedCustomerId(null)}
-                    className="text-red-600 hover:underline"
+                    className="text-red-600 hover:underline dark:text-red-400"
                   >
                     Change
                   </button>
@@ -706,10 +706,10 @@ export default function POS({ onAddProduct }: POSProps) {
                     value={customerQuery}
                     onChange={(e) => setCustomerQuery(e.target.value)}
                     placeholder="Search customer name or phone…"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-500"
                   />
                   {customerMatches.length > 0 && (
-                    <ul className="max-h-40 overflow-y-auto rounded-lg border border-slate-200">
+                    <ul className="max-h-40 overflow-y-auto rounded-lg border border-slate-200 dark:border-zinc-800">
                       {customerMatches.map((c) => (
                         <li key={c.id}>
                           <button
@@ -718,12 +718,12 @@ export default function POS({ onAddProduct }: POSProps) {
                               setSelectedCustomerId(c.id)
                               setCustomerQuery('')
                             }}
-                            className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-slate-100"
+                            className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-zinc-800"
                           >
-                            <span className="font-medium text-slate-900">
+                            <span className="font-medium text-slate-900 dark:text-zinc-100">
                               {c.name}
                             </span>
-                            <span className="text-xs text-slate-500">
+                            <span className="text-xs text-slate-500 dark:text-zinc-400">
                               {c.phone ?? ''}
                               {c.total_due > 0
                                 ? ` · Due ${formatPKR(c.total_due)}`
@@ -738,7 +738,7 @@ export default function POS({ onAddProduct }: POSProps) {
                     <button
                       type="button"
                       onClick={() => setShowAddCustomer(true)}
-                      className="text-sm text-slate-700 underline hover:text-slate-900"
+                      className="text-sm text-slate-700 underline hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100"
                     >
                       + Add new customer
                     </button>
@@ -751,26 +751,26 @@ export default function POS({ onAddProduct }: POSProps) {
                         value={newCustomerName}
                         onChange={(e) => setNewCustomerName(e.target.value)}
                         placeholder="Customer name"
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-500"
                       />
                       <input
                         value={newCustomerPhone}
                         onChange={(e) => setNewCustomerPhone(e.target.value)}
                         placeholder="Phone (optional)"
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-500"
                       />
                       <div className="flex gap-2">
                         <button
                           type="submit"
                           disabled={addingCustomer}
-                          className="flex-1 rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                          className="flex-1 rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
                         >
                           {addingCustomer ? 'Adding…' : 'Save Customer'}
                         </button>
                         <button
                           type="button"
                           onClick={() => setShowAddCustomer(false)}
-                          className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                          className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
                         >
                           Cancel
                         </button>
@@ -781,7 +781,7 @@ export default function POS({ onAddProduct }: POSProps) {
               )}
 
               <div className="flex items-center justify-between gap-2 pt-1">
-                <span className="text-slate-700">Paid now</span>
+                <span className="text-slate-700 dark:text-zinc-400">Paid now</span>
                 <input
                   type="number"
                   min="0"
@@ -789,11 +789,11 @@ export default function POS({ onAddProduct }: POSProps) {
                   value={paidNow}
                   onChange={(e) => setPaidNow(e.target.value)}
                   placeholder="0"
-                  className="w-28 rounded-lg border border-slate-300 px-2 py-1 text-right text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+                  className="w-28 rounded-lg border border-slate-300 px-2 py-1 text-right text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-500"
                 />
               </div>
 
-              <div className="flex items-center justify-between border-t border-slate-200 pt-1 font-medium text-slate-900">
+              <div className="flex items-center justify-between border-t border-slate-200 pt-1 font-medium text-slate-900 dark:border-zinc-800 dark:text-zinc-100">
                 <span>Udhaar remaining</span>
                 <span>{formatPKR(udhaarRemaining)}</span>
               </div>
@@ -808,7 +808,7 @@ export default function POS({ onAddProduct }: POSProps) {
               completing ||
               (paymentMethod === 'Udhaar' && !selectedCustomerId)
             }
-            className="w-full rounded-xl bg-slate-900 px-4 py-4 text-lg font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full rounded-xl bg-slate-900 px-4 py-4 text-lg font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
           >
             {completing ? 'Processing…' : `Complete Sale — ${formatPKR(grandTotal)}`}
           </button>
@@ -818,20 +818,20 @@ export default function POS({ onAddProduct }: POSProps) {
 
     {receipt && (
       <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-        <div className="max-h-[90vh] w-[340px] overflow-y-auto rounded-xl bg-white p-4 shadow-lg">
+        <div className="max-h-[90vh] w-[340px] overflow-y-auto rounded-xl bg-white p-4 shadow-lg dark:bg-zinc-900">
           <Receipt sale={receipt.sale} items={receipt.items} />
           <div className="mt-4 flex gap-2">
             <button
               type="button"
               onClick={() => window.print()}
-              className="flex-1 rounded-lg bg-slate-900 px-4 py-3 text-sm font-medium text-white hover:bg-slate-800"
+              className="flex-1 rounded-lg bg-slate-900 px-4 py-3 text-sm font-medium text-white hover:bg-slate-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
             >
               Print
             </button>
             <button
               type="button"
               onClick={startNewSale}
-              className="flex-1 rounded-lg border border-slate-300 px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-100"
+              className="flex-1 rounded-lg border border-slate-300 px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
             >
               New Sale
             </button>

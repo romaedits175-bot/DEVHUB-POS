@@ -52,52 +52,52 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
   }, [stats])
 
   return (
-    <div className="min-h-screen bg-slate-50 p-6">
+    <div className="min-h-screen bg-slate-50 p-6 dark:bg-zinc-950">
       <div className="mx-auto max-w-5xl">
         <div className="mb-4 flex items-center justify-between">
-          <h1 className="text-2xl font-semibold text-slate-900">Dashboard</h1>
+          <h1 className="text-2xl font-semibold text-slate-900 dark:text-zinc-100">Dashboard</h1>
           <button
             type="button"
             onClick={() => onNavigate('pos')}
-            className="rounded-lg bg-slate-900 px-6 py-3 text-base font-semibold text-white hover:bg-slate-800"
+            className="rounded-lg bg-slate-900 px-6 py-3 text-base font-semibold text-white hover:bg-slate-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
           >
             New Sale
           </button>
         </div>
 
         {error && (
-          <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">
+          <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
             {error}
           </p>
         )}
 
         {loading ? (
-          <p className="text-slate-600">Loading…</p>
+          <p className="text-slate-600 dark:text-zinc-400">Loading…</p>
         ) : stats ? (
           <>
             <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <p className="text-sm text-slate-600">Today's Sales</p>
-                <p className="mt-1 text-2xl font-bold text-slate-900">
+              <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-sm">
+                <p className="text-sm text-slate-600 dark:text-zinc-400">Today's Sales</p>
+                <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-zinc-100">
                   {formatPKR(stats.today_total)}
                 </p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <p className="text-sm text-slate-600">Transactions Today</p>
-                <p className="mt-1 text-2xl font-bold text-slate-900">
+              <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-sm">
+                <p className="text-sm text-slate-600 dark:text-zinc-400">Transactions Today</p>
+                <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-zinc-100">
                   {stats.today_transactions}
                 </p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <p className="text-sm text-slate-600">Today's Profit</p>
-                <p className="mt-1 text-2xl font-bold text-slate-900">
+              <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-sm">
+                <p className="text-sm text-slate-600 dark:text-zinc-400">Today's Profit</p>
+                <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-zinc-100">
                   {formatPKR(stats.today_profit)}
                 </p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <p className="text-sm text-slate-600">Total Udhaar Outstanding</p>
+              <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-sm">
+                <p className="text-sm text-slate-600 dark:text-zinc-400">Total Udhaar Outstanding</p>
                 <p
-                  className={`mt-1 text-2xl font-bold ${stats.total_udhaar > 0 ? 'text-red-600' : 'text-slate-900'}`}
+                  className={`mt-1 text-2xl font-bold ${stats.total_udhaar > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-zinc-100'}`}
                 >
                   {formatPKR(stats.total_udhaar)}
                 </p>
@@ -105,12 +105,12 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
             </div>
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
-                <h2 className="border-b border-slate-100 px-5 py-3 text-sm font-semibold text-slate-700">
+              <section className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
+                <h2 className="border-b border-slate-100 dark:border-zinc-800 px-5 py-3 text-sm font-semibold text-slate-700 dark:text-zinc-400">
                   Low Stock Alerts
                 </h2>
                 {stats.low_stock_products.length === 0 ? (
-                  <p className="px-5 py-4 text-sm text-slate-500">
+                  <p className="px-5 py-4 text-sm text-slate-500 dark:text-zinc-400">
                     All products are sufficiently stocked.
                   </p>
                 ) : (
@@ -124,16 +124,18 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                             onClick={() => onNavigate('products')}
                             className={`flex w-full items-center justify-between px-5 py-3 text-left text-sm ${
                               out
-                                ? 'bg-red-50 hover:bg-red-100'
-                                : 'bg-amber-50 hover:bg-amber-100'
+                                ? 'bg-red-50 hover:bg-red-100 dark:bg-red-900/30 dark:hover:bg-red-900/50'
+                                : 'bg-amber-50 hover:bg-amber-100 dark:bg-amber-900/30 dark:hover:bg-amber-900/50'
                             }`}
                           >
-                            <span className="font-medium text-slate-900">
+                            <span className="font-medium text-slate-900 dark:text-zinc-100">
                               {p.name}
                             </span>
                             <span
                               className={`font-medium ${
-                                out ? 'text-red-700' : 'text-amber-700'
+                                out
+                                  ? 'text-red-700 dark:text-red-400'
+                                  : 'text-amber-700 dark:text-amber-300'
                               }`}
                             >
                               {p.stock_qty} left
@@ -146,12 +148,12 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                 )}
               </section>
 
-              <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
-                <h2 className="border-b border-slate-100 px-5 py-3 text-sm font-semibold text-slate-700">
+              <section className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
+                <h2 className="border-b border-slate-100 dark:border-zinc-800 px-5 py-3 text-sm font-semibold text-slate-700 dark:text-zinc-400">
                   Top Selling Today
                 </h2>
                 {stats.top_selling_today.length === 0 ? (
-                  <p className="px-5 py-4 text-sm text-slate-500">
+                  <p className="px-5 py-4 text-sm text-slate-500 dark:text-zinc-400">
                     No sales yet today.
                   </p>
                 ) : (
@@ -162,14 +164,14 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                         className="flex items-center justify-between px-5 py-2.5 text-sm"
                       >
                         <span className="flex items-center gap-3">
-                          <span className="w-5 text-center font-medium text-slate-400">
+                          <span className="w-5 text-center font-medium text-slate-400 dark:text-zinc-500">
                             {i + 1}
                           </span>
-                          <span className="font-medium text-slate-900">
+                          <span className="font-medium text-slate-900 dark:text-zinc-100">
                             {t.product_name}
                           </span>
                         </span>
-                        <span className="text-slate-600">{t.qty} sold</span>
+                        <span className="text-slate-600 dark:text-zinc-400">{t.qty} sold</span>
                       </li>
                     ))}
                   </ul>
@@ -177,8 +179,8 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
               </section>
             </div>
 
-            <section className="mt-4 rounded-xl border border-slate-200 bg-white shadow-sm">
-              <h2 className="border-b border-slate-100 px-5 py-3 text-sm font-semibold text-slate-700">
+            <section className="mt-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
+              <h2 className="border-b border-slate-100 dark:border-zinc-800 px-5 py-3 text-sm font-semibold text-slate-700 dark:text-zinc-400">
                 Last 7 Days
               </h2>
               <div className="flex gap-3 px-5 py-4">
@@ -190,20 +192,22 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                       key={d.date}
                       className="flex flex-1 flex-col items-center"
                     >
-                      <span className="mb-1 h-4 text-[10px] font-medium text-slate-600">
+                      <span className="mb-1 h-4 text-[10px] font-medium text-slate-600 dark:text-zinc-400">
                         {total > 0 ? formatPKR(total) : ''}
                       </span>
                       <div className="flex h-36 w-full items-end">
                         <div
                           className={`w-full rounded-t ${
-                            total > 0 ? 'bg-slate-900' : 'bg-slate-200'
+                            total > 0
+                              ? 'bg-slate-900 dark:bg-zinc-100'
+                              : 'bg-slate-200 dark:bg-zinc-700'
                           }`}
                           style={{
                             height: `${total > 0 ? Math.max(pct, 6) : 4}%`,
                           }}
                         />
                       </div>
-                      <span className="mt-1 text-[11px] text-slate-500">
+                      <span className="mt-1 text-[11px] text-slate-500 dark:text-zinc-400">
                         {dayLabel(d.date)}
                       </span>
                     </div>

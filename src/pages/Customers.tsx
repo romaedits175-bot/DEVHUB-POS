@@ -8,7 +8,7 @@ import { getElectronApi } from '../lib/electronApi.ts'
 import { formatPKR } from '../lib/format.ts'
 
 function inputClass() {
-  return 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500'
+  return 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-500'
 }
 
 function formatDateTime(value: string): string {
@@ -174,24 +174,24 @@ export default function Customers() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 p-6">
+    <div className="min-h-screen bg-slate-50 p-6 dark:bg-zinc-950">
       <div className="mx-auto max-w-5xl">
         <div className="mb-4 flex items-center justify-between">
-          <h1 className="text-2xl font-semibold text-slate-900">Customers</h1>
+          <h1 className="text-2xl font-semibold text-slate-900 dark:text-zinc-100">Customers</h1>
           <button
             type="button"
             onClick={openAdd}
             disabled={!getElectronApi()}
-            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
           >
             Add Customer
           </button>
         </div>
 
-        <div className="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-          <span className="text-sm text-slate-600">Total Udhaar Outstanding: </span>
+        <div className="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+          <span className="text-sm text-slate-600 dark:text-zinc-400">Total Udhaar Outstanding: </span>
           <span
-            className={`text-sm font-semibold ${outstanding > 0 ? 'text-red-600' : 'text-slate-900'}`}
+            className={`text-sm font-semibold ${outstanding > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-zinc-100'}`}
           >
             {formatPKR(outstanding)}
           </span>
@@ -202,22 +202,22 @@ export default function Customers() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name or phone…"
-            className="w-64 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+            className="w-64 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-500"
           />
         </div>
 
         {error && (
-          <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">
+          <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
             {error}
           </p>
         )}
 
         {loading ? (
-          <p className="text-slate-600">Loading…</p>
+          <p className="text-slate-600 dark:text-zinc-400">Loading…</p>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-100 text-slate-700">
+              <thead className="border-b border-slate-200 bg-slate-100 text-slate-700 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-400">
                 <tr>
                   <th className="px-4 py-3 font-medium">Name</th>
                   <th className="px-4 py-3 font-medium">Phone</th>
@@ -230,15 +230,17 @@ export default function Customers() {
                   <tr
                     key={c.id}
                     onClick={() => void openLedger(c)}
-                    className="cursor-pointer border-b border-slate-100 hover:bg-slate-50"
+                    className="cursor-pointer border-b border-slate-100 hover:bg-slate-50 dark:border-zinc-800 dark:hover:bg-zinc-800"
                   >
-                    <td className="px-4 py-3 font-medium text-slate-900">
+                    <td className="px-4 py-3 font-medium text-slate-900 dark:text-zinc-100">
                       {c.name}
                     </td>
-                    <td className="px-4 py-3 text-slate-600">{c.phone || '—'}</td>
+                    <td className="px-4 py-3 text-slate-600 dark:text-zinc-400">{c.phone || '—'}</td>
                     <td
                       className={`px-4 py-3 font-medium ${
-                        c.total_due > 0 ? 'text-red-600' : 'text-slate-900'
+                        c.total_due > 0
+                          ? 'text-red-600 dark:text-red-400'
+                          : 'text-slate-900 dark:text-zinc-100'
                       }`}
                     >
                       {formatPKR(Number(c.total_due) || 0)}
@@ -250,7 +252,7 @@ export default function Customers() {
                           e.stopPropagation()
                           void openLedger(c)
                         }}
-                        className="text-slate-700 hover:underline"
+                        className="text-slate-700 hover:underline dark:text-zinc-400"
                       >
                         Ledger
                       </button>
@@ -260,7 +262,7 @@ export default function Customers() {
                           e.stopPropagation()
                           openEdit(c)
                         }}
-                        className="text-slate-700 hover:underline"
+                        className="text-slate-700 hover:underline dark:text-zinc-400"
                       >
                         Edit
                       </button>
@@ -270,7 +272,7 @@ export default function Customers() {
                           e.stopPropagation()
                           void handleDelete(c.id)
                         }}
-                        className="text-red-600 hover:underline"
+                        className="text-red-600 hover:underline dark:text-red-400"
                       >
                         Delete
                       </button>
@@ -281,7 +283,7 @@ export default function Customers() {
                   <tr>
                     <td
                       colSpan={4}
-                      className="px-4 py-8 text-center text-slate-500"
+                      className="px-4 py-8 text-center text-slate-500 dark:text-zinc-400"
                     >
                       No customers found.
                     </td>
@@ -296,13 +298,13 @@ export default function Customers() {
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
             <form
               onSubmit={(e) => void handleSubmit(e)}
-              className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-6 shadow-lg"
+              className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-6 shadow-lg dark:bg-zinc-900"
             >
-              <h2 className="mb-4 text-lg font-semibold text-slate-900">
+              <h2 className="mb-4 text-lg font-semibold text-slate-900 dark:text-zinc-100">
                 {editingId == null ? 'Add Customer' : 'Edit Customer'}
               </h2>
 
-              <label className="mb-3 block text-sm text-slate-700">
+              <label className="mb-3 block text-sm text-slate-700 dark:text-zinc-400">
                 Name *
                 <input
                   required
@@ -311,7 +313,7 @@ export default function Customers() {
                   className={inputClass()}
                 />
               </label>
-              <label className="mb-6 block text-sm text-slate-700">
+              <label className="mb-6 block text-sm text-slate-700 dark:text-zinc-400">
                 Phone
                 <input
                   value={form.phone}
@@ -324,14 +326,14 @@ export default function Customers() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-lg px-4 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                  className="rounded-lg px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:bg-zinc-800"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
                 >
                   {saving ? 'Saving…' : 'Save'}
                 </button>
@@ -345,15 +347,15 @@ export default function Customers() {
             <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-6 shadow-lg">
               <div className="mb-4 flex items-center justify-between">
                 <div>
-                  <h2 className="text-lg font-semibold text-slate-900">
+                  <h2 className="text-lg font-semibold text-slate-900 dark:text-zinc-100">
                     {ledger.customer.name}
                   </h2>
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-slate-500 dark:text-zinc-400">
                     {ledger.customer.phone || 'No phone'}
                   </p>
                 </div>
                 <p
-                  className={`text-lg font-bold ${ledger.customer.total_due > 0 ? 'text-red-600' : 'text-slate-900'}`}
+                  className={`text-lg font-bold ${ledger.customer.total_due > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-zinc-100'}`}
                 >
                   {formatPKR(Number(ledger.customer.total_due) || 0)}
                 </p>
@@ -362,7 +364,7 @@ export default function Customers() {
               <button
                 type="button"
                 onClick={() => setPayOpen((v) => !v)}
-                className="mb-4 w-full rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                className="mb-4 w-full rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
               >
                 Receive Payment
               </button>
@@ -370,7 +372,7 @@ export default function Customers() {
               {payOpen && (
                 <form
                   onSubmit={(e) => void handleReceivePayment(e)}
-                  className="mb-4 space-y-3 rounded-lg border border-slate-200 p-3"
+                  className="mb-4 space-y-3 rounded-lg border border-slate-200 p-3 dark:border-zinc-800"
                 >
                   <input
                     type="number"
@@ -390,7 +392,7 @@ export default function Customers() {
                   <button
                     type="submit"
                     disabled={paying}
-                    className="w-full rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                    className="w-full rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
                   >
                     {paying ? 'Processing…' : 'Confirm Payment'}
                   </button>
@@ -398,7 +400,7 @@ export default function Customers() {
               )}
 
               {ledger.entries.length === 0 ? (
-                <p className="py-8 text-center text-sm text-slate-500">
+                <p className="py-8 text-center text-sm text-slate-500 dark:text-zinc-400">
                   No credit sales or payments yet.
                 </p>
               ) : (
@@ -406,19 +408,19 @@ export default function Customers() {
                   {ledger.entries.map((entry) => (
                     <li
                       key={`${entry.type}-${entry.id}`}
-                      className="rounded-lg border border-slate-200 p-3 text-sm"
+                      className="rounded-lg border border-slate-200 p-3 text-sm dark:border-zinc-800"
                     >
                       {entry.type === 'sale' ? (
                         <>
                           <div className="flex items-center justify-between">
-                            <span className="font-medium text-slate-900">
+                            <span className="font-medium text-slate-900 dark:text-zinc-100">
                               {entry.invoice_number}
                             </span>
-                            <span className="font-medium text-slate-900">
+                            <span className="font-medium text-slate-900 dark:text-zinc-100">
                               {formatPKR(entry.total)}
                             </span>
                           </div>
-                          <div className="mt-1 flex justify-between text-xs text-slate-500">
+                          <div className="mt-1 flex justify-between text-xs text-slate-500 dark:text-zinc-400">
                             <span>
                               Paid {formatPKR(entry.paid)} · Due{' '}
                               {formatPKR(entry.due)}
@@ -429,14 +431,14 @@ export default function Customers() {
                       ) : (
                         <>
                           <div className="flex items-center justify-between">
-                            <span className="font-medium text-green-700">
+                            <span className="font-medium text-green-700 dark:text-green-400">
                               Payment
                             </span>
-                            <span className="font-medium text-green-700">
+                            <span className="font-medium text-green-700 dark:text-green-400">
                               −{formatPKR(entry.amount)}
                             </span>
                           </div>
-                          <div className="mt-1 flex justify-between text-xs text-slate-500">
+                          <div className="mt-1 flex justify-between text-xs text-slate-500 dark:text-zinc-400">
                             <span>{entry.note || ''}</span>
                             <span>{formatDateTime(entry.created_at)}</span>
                           </div>
@@ -451,7 +453,7 @@ export default function Customers() {
                 <button
                   type="button"
                   onClick={() => setLedger(null)}
-                  className="rounded-lg px-4 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                  className="rounded-lg px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:bg-zinc-800"
                 >
                   Close
                 </button>
