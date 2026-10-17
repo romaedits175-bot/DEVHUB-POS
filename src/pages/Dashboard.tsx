@@ -75,7 +75,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
           <p className="text-slate-600">Loading…</p>
         ) : stats ? (
           <>
-            <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                 <p className="text-sm text-slate-600">Today's Sales</p>
                 <p className="mt-1 text-2xl font-bold text-slate-900">
@@ -92,6 +92,14 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
                 <p className="text-sm text-slate-600">Today's Profit</p>
                 <p className="mt-1 text-2xl font-bold text-slate-900">
                   {formatPKR(stats.today_profit)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                <p className="text-sm text-slate-600">Total Udhaar Outstanding</p>
+                <p
+                  className={`mt-1 text-2xl font-bold ${stats.total_udhaar > 0 ? 'text-red-600' : 'text-slate-900'}`}
+                >
+                  {formatPKR(stats.total_udhaar)}
                 </p>
               </div>
             </div>

@@ -10,6 +10,8 @@ export type SaleData = {
   discount: number
   tax: number
   payment_method: string
+  customer_id?: number | null
+  paid_amount?: number
 }
 
 export type Sale = {
@@ -21,6 +23,11 @@ export type Sale = {
   total: number
   payment_method: string
   created_at: string
+  customer_id?: number | null
+  paid_amount?: number | null
+  due_amount?: number | null
+  customer_name?: string | null
+  customer_total_due?: number | null
 }
 
 export type SaleSummary = {

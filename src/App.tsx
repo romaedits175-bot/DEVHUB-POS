@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Categories from './pages/Categories.tsx'
+import Customers from './pages/Customers.tsx'
 import Dashboard from './pages/Dashboard.tsx'
 import POS from './pages/POS.tsx'
 import Products from './pages/Products.tsx'
@@ -11,6 +12,7 @@ const pages = [
   { id: 'pos', label: 'POS' },
   { id: 'products', label: 'Products' },
   { id: 'categories', label: 'Categories' },
+  { id: 'customers', label: 'Customers' },
   { id: 'sales', label: 'Sales History' },
   { id: 'settings', label: 'Settings' },
 ] as const
@@ -75,6 +77,7 @@ function App() {
         {page === 'pos' && <POS />}
         {page === 'products' && <Products />}
         {page === 'categories' && <Categories />}
+        {page === 'customers' && <Customers />}
         {page === 'sales' && <SalesHistory />}
         {page === 'settings' && <Settings />}
       </main>

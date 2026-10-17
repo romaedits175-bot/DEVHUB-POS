@@ -104,6 +104,30 @@ export default function Receipt({ sale, items }: ReceiptProps) {
         <span>{sale.payment_method}</span>
       </div>
 
+      {sale.due_amount != null && sale.due_amount > 0 && (
+        <>
+          <div className="my-2 border-t border-dashed border-slate-400" />
+          <div className="flex justify-between">
+            <span>Customer</span>
+            <span>{sale.customer_name ?? '—'}</span>
+          </div>
+          <div className="flex justify-between">
+            <span>Paid</span>
+            <span>{formatPKR(sale.paid_amount ?? 0)}</span>
+          </div>
+          <div className="flex justify-between">
+            <span>Due</span>
+            <span>{formatPKR(sale.due_amount)}</span>
+          </div>
+          {sale.customer_total_due != null && (
+            <div className="flex justify-between">
+              <span>Balance</span>
+              <span>{formatPKR(sale.customer_total_due)}</span>
+            </div>
+          )}
+        </>
+      )}
+
       <div className="my-2 border-t border-dashed border-slate-400" />
 
       {footer && <p className="text-center">{footer}</p>}

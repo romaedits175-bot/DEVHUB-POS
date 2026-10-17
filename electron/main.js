@@ -107,11 +107,23 @@ function registerSaleHandlers() {
         .get().n;
       const invoiceNumber = `INV-${String(nextNum).padStart(5, "0")}`;
       const method = payment_method ?? "Cash";
+      const isUdhaar = method === "Udhaar";
+      const customerId =
+        saleData.customer_id != null ? Number(saleData.customer_id) : null;
+
+      if (isUdhaar && !customerId) {
+        throw new Error("Customer is required for Udhaar sales.");
+      }
+
+      const paidAmount = isUdhaar
+        ? Math.max(0, Math.min(Number(saleData.paid_amount) || 0, total))
+        : total;
+      const dueAmount = isUdhaar ? total - paidAmount : 0;
 
       const saleResult = db
         .prepare(
-          `INSERT INTO sales (invoice_number, subtotal, discount, tax, total, payment_method)
-           VALUES (@invoice_number, @subtotal, @discount, @tax, @total, @payment_method)`,
+          `INSERT INTO sales (invoice_number, subtotal, discount, tax, total, payment_method, customer_id, paid_amount, due_amount)
+           VALUES (@invoice_number, @subtotal, @discount, @tax, @total, @payment_method, @customer_id, @paid_amount, @due_amount)`,
         )
         .run({
           invoice_number: invoiceNumber,
@@ -120,6 +132,9 @@ function registerSaleHandlers() {
           tax: safeTax,
           total,
           payment_method: method,
+          customer_id: isUdhaar ? customerId : null,
+          paid_amount: paidAmount,
+          due_amount: dueAmount,
         });
 
       const saleId = Number(saleResult.lastInsertRowid);
@@ -146,6 +161,22 @@ function registerSaleHandlers() {
         reduceStock.run({ quantity, product_id: item.product_id });
       }
 
+      let customerName = null;
+      let customerTotalDue = null;
+      if (isUdhaar) {
+        customerName =
+          db
+            .prepare("SELECT name FROM customers WHERE id = ?")
+            .get(customerId)?.name ?? null;
+        db.prepare(
+          "UPDATE customers SET total_due = total_due + @due WHERE id = @id",
+        ).run({ due: dueAmount, id: customerId });
+        customerTotalDue =
+          db
+            .prepare("SELECT total_due FROM customers WHERE id = ?")
+            .get(customerId)?.total_due ?? dueAmount;
+      }
+
       return {
         id: saleId,
         invoice_number: invoiceNumber,
@@ -155,6 +186,11 @@ function registerSaleHandlers() {
         total,
         payment_method: method,
         created_at: new Date().toISOString(),
+        customer_id: isUdhaar ? customerId : null,
+        paid_amount: paidAmount,
+        due_amount: dueAmount,
+        customer_name: customerName,
+        customer_total_due: customerTotalDue,
       };
     });
 
@@ -186,8 +222,12 @@ function registerSaleHistoryHandlers() {
   ipcMain.handle("get-sale-details", (_event, saleId) => {
     const sale = db
       .prepare(
-        `SELECT id, invoice_number, subtotal, discount, tax, total, payment_method, created_at
-         FROM sales WHERE id = ?`,
+        `SELECT s.id, s.invoice_number, s.subtotal, s.discount, s.tax, s.total, s.payment_method, s.created_at,
+                s.customer_id, s.paid_amount, s.due_amount,
+                c.name AS customer_name, c.total_due AS customer_total_due
+         FROM sales s
+         LEFT JOIN customers c ON c.id = s.customer_id
+         WHERE s.id = ?`,
       )
       .get(saleId);
     if (!sale) return null;
@@ -207,6 +247,15 @@ function registerSaleHistoryHandlers() {
 
   ipcMain.handle("delete-sale", (_event, saleId) => {
     const remove = db.transaction(() => {
+      const sale = db
+        .prepare("SELECT customer_id, due_amount FROM sales WHERE id = ?")
+        .get(saleId);
+      if (sale && sale.customer_id != null && Number(sale.due_amount) > 0) {
+        db.prepare(
+          "UPDATE customers SET total_due = MAX(0, total_due - @due) WHERE id = @id",
+        ).run({ due: sale.due_amount, id: sale.customer_id });
+      }
+
       const items = db
         .prepare("SELECT product_id, quantity FROM sale_items WHERE sale_id = ?")
         .all(saleId);
@@ -295,6 +344,10 @@ function registerDashboardHandlers() {
       last7Days.push({ date: key, total: totalsByDay.get(key) ?? 0 });
     }
 
+    const totalUdhaar = db
+      .prepare("SELECT COALESCE(SUM(total_due), 0) AS total FROM customers")
+      .get().total;
+
     return {
       today_total: todayTotal,
       today_transactions: todayTransactions,
@@ -302,6 +355,7 @@ function registerDashboardHandlers() {
       low_stock_products: lowStock,
       top_selling_today: topSelling,
       last_7_days_sales: last7Days,
+      total_udhaar: totalUdhaar,
     };
   });
 }
@@ -330,6 +384,115 @@ function registerSettingsHandlers() {
       receipt_footer: settings.receipt_footer ?? "",
     });
     return db.prepare("SELECT * FROM settings WHERE id = 1").get();
+  });
+}
+
+function registerCustomerHandlers() {
+  ipcMain.handle("get-customers", () => {
+    return db
+      .prepare(
+        "SELECT id, name, phone, total_due FROM customers ORDER BY name COLLATE NOCASE",
+      )
+      .all();
+  });
+
+  ipcMain.handle("add-customer", (_event, customer) => {
+    const result = db
+      .prepare("INSERT INTO customers (name, phone) VALUES (@name, @phone)")
+      .run({ name: customer.name, phone: customer.phone ?? null });
+    return {
+      id: Number(result.lastInsertRowid),
+      name: customer.name,
+      phone: customer.phone ?? null,
+      total_due: 0,
+    };
+  });
+
+  ipcMain.handle("update-customer", (_event, id, customer) => {
+    db.prepare(
+      "UPDATE customers SET name = @name, phone = @phone WHERE id = @id",
+    ).run({ id, name: customer.name, phone: customer.phone ?? null });
+    return db
+      .prepare("SELECT id, name, phone, total_due FROM customers WHERE id = ?")
+      .get(id);
+  });
+
+  ipcMain.handle("delete-customer", (_event, id) => {
+    const customer = db
+      .prepare("SELECT total_due FROM customers WHERE id = ?")
+      .get(id);
+    if (!customer) return { ok: true };
+    if (Number(customer.total_due) > 0) {
+      throw new Error("Cannot delete a customer with an outstanding balance.");
+    }
+    db.prepare("DELETE FROM customers WHERE id = ?").run(id);
+    return { ok: true };
+  });
+
+  ipcMain.handle("get-customer-ledger", (_event, customerId) => {
+    const sales = db
+      .prepare(
+        `SELECT id, invoice_number, total, paid_amount, due_amount, created_at
+         FROM sales WHERE customer_id = ? AND due_amount > 0`,
+      )
+      .all(customerId)
+      .map((s) => ({
+        id: s.id,
+        type: "sale",
+        invoice_number: s.invoice_number,
+        total: s.total,
+        paid: s.paid_amount,
+        due: s.due_amount,
+        created_at: toIsoTimestamp(s.created_at),
+      }));
+
+    const payments = db
+      .prepare(
+        `SELECT id, customer_id, amount, note, created_at
+         FROM customer_payments WHERE customer_id = ?`,
+      )
+      .all(customerId)
+      .map((p) => ({
+        id: p.id,
+        type: "payment",
+        amount: p.amount,
+        note: p.note,
+        created_at: toIsoTimestamp(p.created_at),
+      }));
+
+    return [...sales, ...payments].sort((a, b) =>
+      b.created_at.localeCompare(a.created_at),
+    );
+  });
+
+  ipcMain.handle("receive-payment", (_event, payment) => {
+    const { customer_id, amount, note } = payment;
+    const safeAmount = Number(amount) || 0;
+    if (safeAmount <= 0) {
+      throw new Error("Payment amount must be greater than zero.");
+    }
+
+    const pay = db.transaction(() => {
+      const customer = db
+        .prepare("SELECT total_due FROM customers WHERE id = ?")
+        .get(customer_id);
+      if (!customer) throw new Error("Customer not found.");
+      const due = Number(customer.total_due) || 0;
+      if (safeAmount > due) {
+        throw new Error("Payment exceeds the outstanding balance.");
+      }
+      db.prepare(
+        "INSERT INTO customer_payments (customer_id, amount, note) VALUES (?, ?, ?)",
+      ).run(customer_id, safeAmount, note ?? null);
+      db.prepare(
+        "UPDATE customers SET total_due = total_due - ? WHERE id = ?",
+      ).run(safeAmount, customer_id);
+    });
+    pay();
+
+    return db
+      .prepare("SELECT id, name, phone, total_due FROM customers WHERE id = ?")
+      .get(customer_id);
   });
 }
 
@@ -398,6 +561,7 @@ app.whenReady().then(async () => {
     registerSaleHistoryHandlers();
     registerDashboardHandlers();
     registerSettingsHandlers();
+    registerCustomerHandlers();
   } catch (err) {
     console.error("[electron] Database init failed:", err);
   }

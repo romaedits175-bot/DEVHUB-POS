@@ -1,4 +1,10 @@
 import type { Category } from './types/category.ts'
+import type {
+  Customer,
+  CustomerInput,
+  LedgerEntry,
+  PaymentInput,
+} from './types/customer.ts'
 import type { DashboardStats } from './types/dashboard.ts'
 import type { Product, ProductInput } from './types/product.ts'
 import type { Sale, SaleData, SaleDetails, SaleSummary } from './types/sale.ts'
@@ -26,6 +32,15 @@ declare global {
       getDashboardStats: () => Promise<DashboardStats>
       getSettings: () => Promise<Settings>
       updateSettings: (settings: SettingsInput) => Promise<Settings>
+      getCustomers: () => Promise<Customer[]>
+      addCustomer: (customer: CustomerInput) => Promise<Customer>
+      updateCustomer: (
+        id: number,
+        customer: CustomerInput,
+      ) => Promise<Customer>
+      deleteCustomer: (id: number) => Promise<{ ok: boolean }>
+      getCustomerLedger: (customerId: number) => Promise<LedgerEntry[]>
+      receivePayment: (payment: PaymentInput) => Promise<Customer>
     }
   }
 }

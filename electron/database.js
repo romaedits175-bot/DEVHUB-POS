@@ -51,6 +51,14 @@ db.exec(`
     total_due REAL DEFAULT 0
   );
 
+  CREATE TABLE IF NOT EXISTS customer_payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER,
+    amount REAL,
+    note TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+
   CREATE TABLE IF NOT EXISTS settings (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     shop_name TEXT DEFAULT 'My Shop',
@@ -68,6 +76,23 @@ db.prepare("INSERT OR IGNORE INTO settings (id) VALUES (1)").run();
 const saleItemColumns = db.prepare("PRAGMA table_info(sale_items)").all();
 if (!saleItemColumns.some((col) => col.name === "product_name")) {
   db.exec("ALTER TABLE sale_items ADD COLUMN product_name TEXT");
+}
+
+// Migration: sales gained customer/credit columns after the table existed.
+try {
+  db.exec("ALTER TABLE sales ADD COLUMN customer_id INTEGER");
+} catch {
+  // Column already exists.
+}
+try {
+  db.exec("ALTER TABLE sales ADD COLUMN paid_amount REAL");
+} catch {
+  // Column already exists.
+}
+try {
+  db.exec("ALTER TABLE sales ADD COLUMN due_amount REAL DEFAULT 0");
+} catch {
+  // Column already exists.
 }
 
 export default db;

@@ -16,4 +16,12 @@ contextBridge.exposeInMainWorld("api", {
   getDashboardStats: () => ipcRenderer.invoke("get-dashboard-stats"),
   getSettings: () => ipcRenderer.invoke("get-settings"),
   updateSettings: (settings) => ipcRenderer.invoke("update-settings", settings),
+  getCustomers: () => ipcRenderer.invoke("get-customers"),
+  addCustomer: (customer) => ipcRenderer.invoke("add-customer", customer),
+  updateCustomer: (id, customer) =>
+    ipcRenderer.invoke("update-customer", id, customer),
+  deleteCustomer: (id) => ipcRenderer.invoke("delete-customer", id),
+  getCustomerLedger: (customerId) =>
+    ipcRenderer.invoke("get-customer-ledger", customerId),
+  receivePayment: (payment) => ipcRenderer.invoke("receive-payment", payment),
 });

@@ -22,4 +22,5 @@ export type DashboardStats = {
   low_stock_products: LowStockProduct[]
   top_selling_today: TopSellingItem[]
   last_7_days_sales: DailySales[]
+  total_udhaar: number
 }

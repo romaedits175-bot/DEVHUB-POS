@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
+import type { Customer } from '../types/customer.ts'
 import type { Product } from '../types/product.ts'
 import type { Sale } from '../types/sale.ts'
 import { getElectronApi } from '../lib/electronApi.ts'
@@ -13,9 +14,15 @@ type CartItem = {
   quantity: number
 }
 
-type PaymentMethod = 'Cash' | 'Card' | 'EasyPaisa' | 'JazzCash'
+type PaymentMethod = 'Cash' | 'Card' | 'EasyPaisa' | 'JazzCash' | 'Udhaar'
 
-const paymentMethods: PaymentMethod[] = ['Cash', 'Card', 'EasyPaisa', 'JazzCash']
+const paymentMethods: PaymentMethod[] = [
+  'Cash',
+  'Card',
+  'EasyPaisa',
+  'JazzCash',
+  'Udhaar',
+]
 
 export default function POS() {
   const [products, setProducts] = useState<Product[]>([])
@@ -34,6 +41,16 @@ export default function POS() {
   } | null>(null)
   const [completing, setCompleting] = useState(false)
   const [taxPercent, setTaxPercent] = useState(0)
+  const [customers, setCustomers] = useState<Customer[]>([])
+  const [customerQuery, setCustomerQuery] = useState('')
+  const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(
+    null,
+  )
+  const [paidNow, setPaidNow] = useState('')
+  const [showAddCustomer, setShowAddCustomer] = useState(false)
+  const [newCustomerName, setNewCustomerName] = useState('')
+  const [newCustomerPhone, setNewCustomerPhone] = useState('')
+  const [addingCustomer, setAddingCustomer] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -47,12 +64,14 @@ export default function POS() {
         setProducts([])
         return
       }
-      const [rows, settings] = await Promise.all([
+      const [rows, settings, custRows] = await Promise.all([
         api.getProducts(),
         api.getSettings(),
+        api.getCustomers(),
       ])
       setProducts(rows)
       setTaxPercent(Number(settings.tax_percent) || 0)
+      setCustomers(custRows)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load products')
     } finally {
@@ -93,6 +112,30 @@ export default function POS() {
   }, [subtotal, discountAmount, taxPercent])
 
   const grandTotal = total + taxAmount
+
+  const selectedCustomer = useMemo(
+    () => customers.find((c) => c.id === selectedCustomerId) ?? null,
+    [customers, selectedCustomerId],
+  )
+
+  const customerMatches = useMemo(() => {
+    const q = customerQuery.trim().toLowerCase()
+    const list = q
+      ? customers.filter(
+          (c) =>
+            c.name.toLowerCase().includes(q) ||
+            (c.phone ?? '').toLowerCase().includes(q),
+        )
+      : customers
+    return list.slice(0, 8)
+  }, [customers, customerQuery])
+
+  const paidNowAmount = useMemo(() => {
+    const raw = Number(paidNow) || 0
+    return Math.max(0, Math.min(raw, grandTotal))
+  }, [paidNow, grandTotal])
+
+  const udhaarRemaining = grandTotal - paidNowAmount
 
   function addToCart(product: Product) {
     setCart((prev) => {
@@ -153,6 +196,31 @@ export default function POS() {
     }
   }
 
+  async function handleAddCustomer(e: React.FormEvent) {
+    e.preventDefault()
+    const api = getElectronApi()
+    if (!api) return
+    const name = newCustomerName.trim()
+    if (!name) return
+
+    setAddingCustomer(true)
+    try {
+      const c = await api.addCustomer({
+        name,
+        phone: newCustomerPhone.trim() || undefined,
+      })
+      setCustomers((prev) => [...prev, c])
+      setSelectedCustomerId(c.id)
+      setNewCustomerName('')
+      setNewCustomerPhone('')
+      setShowAddCustomer(false)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to add customer')
+    } finally {
+      setAddingCustomer(false)
+    }
+  }
+
   async function handleCompleteSale() {
     const api = getElectronApi()
     if (!api || cart.length === 0) return
@@ -170,12 +238,20 @@ export default function POS() {
         discount: discountAmount,
         tax: taxAmount,
         payment_method: paymentMethod,
+        customer_id: paymentMethod === 'Udhaar' ? selectedCustomerId : undefined,
+        paid_amount: paymentMethod === 'Udhaar' ? paidNowAmount : undefined,
       })
       setReceipt({ sale, items: cart })
       setCart([])
       setDiscountValue('')
       setDiscountType('amount')
       setPaymentMethod('Cash')
+      setSelectedCustomerId(null)
+      setCustomerQuery('')
+      setPaidNow('')
+      setShowAddCustomer(false)
+      setNewCustomerName('')
+      setNewCustomerPhone('')
       await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sale failed')
@@ -443,10 +519,134 @@ export default function POS() {
             </div>
           </div>
 
+          {paymentMethod === 'Udhaar' && (
+            <div className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm">
+              <p className="font-medium text-slate-700">Customer</p>
+
+              {selectedCustomer ? (
+                <div className="flex items-center justify-between rounded-lg bg-slate-100 px-3 py-2">
+                  <span className="font-medium text-slate-900">
+                    {selectedCustomer.name}
+                    {selectedCustomer.phone
+                      ? ` · ${selectedCustomer.phone}`
+                      : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCustomerId(null)}
+                    className="text-red-600 hover:underline"
+                  >
+                    Change
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <input
+                    value={customerQuery}
+                    onChange={(e) => setCustomerQuery(e.target.value)}
+                    placeholder="Search customer name or phone…"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+                  />
+                  {customerMatches.length > 0 && (
+                    <ul className="max-h-40 overflow-y-auto rounded-lg border border-slate-200">
+                      {customerMatches.map((c) => (
+                        <li key={c.id}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedCustomerId(c.id)
+                              setCustomerQuery('')
+                            }}
+                            className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-slate-100"
+                          >
+                            <span className="font-medium text-slate-900">
+                              {c.name}
+                            </span>
+                            <span className="text-xs text-slate-500">
+                              {c.phone ?? ''}
+                              {c.total_due > 0
+                                ? ` · Due ${formatPKR(c.total_due)}`
+                                : ''}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {!showAddCustomer ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowAddCustomer(true)}
+                      className="text-sm text-slate-700 underline hover:text-slate-900"
+                    >
+                      + Add new customer
+                    </button>
+                  ) : (
+                    <form
+                      onSubmit={(e) => void handleAddCustomer(e)}
+                      className="space-y-2"
+                    >
+                      <input
+                        value={newCustomerName}
+                        onChange={(e) => setNewCustomerName(e.target.value)}
+                        placeholder="Customer name"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+                      />
+                      <input
+                        value={newCustomerPhone}
+                        onChange={(e) => setNewCustomerPhone(e.target.value)}
+                        placeholder="Phone (optional)"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          type="submit"
+                          disabled={addingCustomer}
+                          className="flex-1 rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                        >
+                          {addingCustomer ? 'Adding…' : 'Save Customer'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowAddCustomer(false)}
+                          className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </>
+              )}
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="text-slate-700">Paid now</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={paidNow}
+                  onChange={(e) => setPaidNow(e.target.value)}
+                  placeholder="0"
+                  className="w-28 rounded-lg border border-slate-300 px-2 py-1 text-right text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-between border-t border-slate-200 pt-1 font-medium text-slate-900">
+                <span>Udhaar remaining</span>
+                <span>{formatPKR(udhaarRemaining)}</span>
+              </div>
+            </div>
+          )}
+
           <button
             type="button"
             onClick={() => void handleCompleteSale()}
-            disabled={cart.length === 0 || completing}
+            disabled={
+              cart.length === 0 ||
+              completing ||
+              (paymentMethod === 'Udhaar' && !selectedCustomerId)
+            }
             className="w-full rounded-xl bg-slate-900 px-4 py-4 text-lg font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {completing ? 'Processing…' : `Complete Sale — ${formatPKR(grandTotal)}`}
