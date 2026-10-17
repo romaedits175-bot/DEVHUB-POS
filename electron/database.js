@@ -50,7 +50,19 @@ db.exec(`
     phone TEXT,
     total_due REAL DEFAULT 0
   );
+
+  CREATE TABLE IF NOT EXISTS settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    shop_name TEXT DEFAULT 'My Shop',
+    shop_address TEXT DEFAULT '',
+    shop_phone TEXT DEFAULT '',
+    tax_percent REAL DEFAULT 0,
+    logo_path TEXT DEFAULT '',
+    receipt_footer TEXT DEFAULT 'Thank you for your business'
+  );
 `);
+
+db.prepare("INSERT OR IGNORE INTO settings (id) VALUES (1)").run();
 
 // Migration: sale_items created before product_name existed.
 const saleItemColumns = db.prepare("PRAGMA table_info(sale_items)").all();

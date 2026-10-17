@@ -2,6 +2,7 @@ import type { Category } from './types/category.ts'
 import type { DashboardStats } from './types/dashboard.ts'
 import type { Product, ProductInput } from './types/product.ts'
 import type { Sale, SaleData, SaleDetails, SaleSummary } from './types/sale.ts'
+import type { Settings, SettingsInput } from './types/settings.ts'
 
 export {}
 
@@ -23,6 +24,8 @@ declare global {
       getSaleDetails: (saleId: number) => Promise<SaleDetails | null>
       deleteSale: (saleId: number) => Promise<{ ok: boolean }>
       getDashboardStats: () => Promise<DashboardStats>
+      getSettings: () => Promise<Settings>
+      updateSettings: (settings: SettingsInput) => Promise<Settings>
     }
   }
 }

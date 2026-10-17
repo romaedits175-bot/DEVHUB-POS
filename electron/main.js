@@ -306,6 +306,33 @@ function registerDashboardHandlers() {
   });
 }
 
+function registerSettingsHandlers() {
+  ipcMain.handle("get-settings", () => {
+    return db.prepare("SELECT * FROM settings WHERE id = 1").get();
+  });
+
+  ipcMain.handle("update-settings", (_event, settings) => {
+    db.prepare(
+      `UPDATE settings SET
+         shop_name = @shop_name,
+         shop_address = @shop_address,
+         shop_phone = @shop_phone,
+         tax_percent = @tax_percent,
+         logo_path = @logo_path,
+         receipt_footer = @receipt_footer
+       WHERE id = 1`,
+    ).run({
+      shop_name: settings.shop_name ?? "",
+      shop_address: settings.shop_address ?? "",
+      shop_phone: settings.shop_phone ?? "",
+      tax_percent: Number(settings.tax_percent) || 0,
+      logo_path: settings.logo_path ?? "",
+      receipt_footer: settings.receipt_footer ?? "",
+    });
+    return db.prepare("SELECT * FROM settings WHERE id = 1").get();
+  });
+}
+
 function createWindow() {
   if (!fs.existsSync(preloadPath)) {
     console.error("[electron] Preload script missing:", preloadPath);
@@ -370,6 +397,7 @@ app.whenReady().then(async () => {
     registerSaleHandlers();
     registerSaleHistoryHandlers();
     registerDashboardHandlers();
+    registerSettingsHandlers();
   } catch (err) {
     console.error("[electron] Database init failed:", err);
   }

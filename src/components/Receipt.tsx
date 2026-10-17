@@ -1,4 +1,7 @@
+import { useEffect, useState } from 'react'
 import type { Sale } from '../types/sale.ts'
+import type { Settings } from '../types/settings.ts'
+import { getElectronApi } from '../lib/electronApi.ts'
 import { formatPKR } from '../lib/format.ts'
 
 export type ReceiptItem = {
@@ -13,6 +16,22 @@ type ReceiptProps = {
 }
 
 export default function Receipt({ sale, items }: ReceiptProps) {
+  const [settings, setSettings] = useState<Settings | null>(null)
+
+  useEffect(() => {
+    const api = getElectronApi()
+    if (!api) return
+    void api
+      .getSettings()
+      .then(setSettings)
+      .catch(() => {})
+  }, [])
+
+  const shopName = settings?.shop_name?.trim() || 'My Shop'
+  const shopAddress = settings?.shop_address?.trim() || ''
+  const shopPhone = settings?.shop_phone?.trim() || ''
+  const footer = settings?.receipt_footer ?? 'Thank you for your business'
+
   const date = sale.created_at ? new Date(sale.created_at) : new Date()
   const dateStr = date.toLocaleDateString('en-GB')
   const timeStr = date.toLocaleTimeString('en-GB', {
@@ -22,7 +41,9 @@ export default function Receipt({ sale, items }: ReceiptProps) {
 
   return (
     <div className="w-[80mm] bg-white p-2 font-mono text-[12px] leading-snug text-black">
-      <p className="text-center text-sm font-bold">Devhub Solutions POS</p>
+      <p className="text-center text-sm font-bold">{shopName}</p>
+      {shopAddress && <p className="text-center">{shopAddress}</p>}
+      {shopPhone && <p className="text-center">{shopPhone}</p>}
 
       <div className="my-2 border-t border-dashed border-slate-400" />
 
@@ -85,7 +106,7 @@ export default function Receipt({ sale, items }: ReceiptProps) {
 
       <div className="my-2 border-t border-dashed border-slate-400" />
 
-      <p className="text-center">Thank you for your business</p>
+      {footer && <p className="text-center">{footer}</p>}
     </div>
   )
 }

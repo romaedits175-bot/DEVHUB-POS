@@ -33,6 +33,7 @@ export default function POS() {
     items: CartItem[]
   } | null>(null)
   const [completing, setCompleting] = useState(false)
+  const [taxPercent, setTaxPercent] = useState(0)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -46,8 +47,12 @@ export default function POS() {
         setProducts([])
         return
       }
-      const rows = await api.getProducts()
+      const [rows, settings] = await Promise.all([
+        api.getProducts(),
+        api.getSettings(),
+      ])
       setProducts(rows)
+      setTaxPercent(Number(settings.tax_percent) || 0)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load products')
     } finally {
@@ -81,6 +86,13 @@ export default function POS() {
   }, [discountValue, discountType, subtotal])
 
   const total = subtotal - discountAmount
+
+  const taxAmount = useMemo(() => {
+    const taxable = subtotal - discountAmount
+    return Math.max(0, (taxable * taxPercent) / 100)
+  }, [subtotal, discountAmount, taxPercent])
+
+  const grandTotal = total + taxAmount
 
   function addToCart(product: Product) {
     setCart((prev) => {
@@ -156,7 +168,7 @@ export default function POS() {
           unit_price: i.unit_price,
         })),
         discount: discountAmount,
-        tax: 0,
+        tax: taxAmount,
         payment_method: paymentMethod,
       })
       setReceipt({ sale, items: cart })
@@ -397,12 +409,17 @@ export default function POS() {
             )}
           </div>
 
+          <div className="flex items-center justify-between text-sm text-slate-700">
+            <span>Tax ({taxPercent}%)</span>
+            <span className="font-medium">{formatPKR(taxAmount)}</span>
+          </div>
+
           <div className="flex items-center justify-between border-t border-slate-200 pt-3">
             <span className="text-base font-semibold text-slate-900">
               Total
             </span>
             <span className="text-2xl font-bold text-slate-900">
-              {formatPKR(total)}
+              {formatPKR(grandTotal)}
             </span>
           </div>
 
@@ -432,7 +449,7 @@ export default function POS() {
             disabled={cart.length === 0 || completing}
             className="w-full rounded-xl bg-slate-900 px-4 py-4 text-lg font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {completing ? 'Processing…' : `Complete Sale — ${formatPKR(total)}`}
+            {completing ? 'Processing…' : `Complete Sale — ${formatPKR(grandTotal)}`}
           </button>
         </div>
       </div>
