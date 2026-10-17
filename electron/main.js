@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu } from "electron";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -10,6 +10,13 @@ const preloadPath = path.join(__dirname, "preload.cjs");
 const DEV_SERVER_URL = "http://127.0.0.1:5173";
 
 let db;
+let mainWindow = null;
+
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  console.error("[electron] Another instance is already running. Quitting.");
+  app.quit();
+}
 
 async function initDatabase() {
   const mod = await import("./database.js");
@@ -1092,6 +1099,7 @@ function createWindow() {
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
+    title: "Devhub POS",
     webPreferences: {
       preload: preloadPath,
       contextIsolation: true,
@@ -1099,6 +1107,8 @@ function createWindow() {
       sandbox: false,
     },
   });
+
+  win.maximize();
 
   win.webContents.on("preload-error", (_event, scriptPath, error) => {
     console.error("[electron] Preload failed:", scriptPath, error);
@@ -1140,23 +1150,36 @@ function createWindow() {
   return win;
 }
 
-app.whenReady().then(async () => {
-  try {
-    await initDatabase();
-    registerProductHandlers();
-    registerCategoryHandlers();
-    registerSaleHandlers();
-    registerSaleHistoryHandlers();
-    registerDashboardHandlers();
-    registerSettingsHandlers();
-    registerCustomerHandlers();
-    registerExcelHandlers();
-  } catch (err) {
-    console.error("[electron] Database init failed:", err);
-  }
-  createWindow();
-});
+if (gotTheLock) {
+  app.on("second-instance", () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
 
-app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
-});
+  if (app.isPackaged) {
+    Menu.setApplicationMenu(null);
+  }
+
+  app.whenReady().then(async () => {
+    try {
+      await initDatabase();
+      registerProductHandlers();
+      registerCategoryHandlers();
+      registerSaleHandlers();
+      registerSaleHistoryHandlers();
+      registerDashboardHandlers();
+      registerSettingsHandlers();
+      registerCustomerHandlers();
+      registerExcelHandlers();
+    } catch (err) {
+      console.error("[electron] Database init failed:", err);
+    }
+    mainWindow = createWindow();
+  });
+
+  app.on("window-all-closed", () => {
+    if (process.platform !== "darwin") app.quit();
+  });
+}
