@@ -17,6 +17,15 @@ import type {
 import type { Product, ProductInput } from './types/product.ts'
 import type { Sale, SaleData, SaleDetails, SaleSummary } from './types/sale.ts'
 import type { Settings, SettingsInput } from './types/settings.ts'
+import type {
+  AuthUser,
+  ReceiptDetail,
+  SyncResult,
+  SyncStatus,
+  User,
+  UserInput,
+  VerifyPinResult,
+} from './types/user.ts'
 
 export {}
 
@@ -58,6 +67,30 @@ declare global {
         rows: ImportProductRow[]
         mode: ImportMode
       }) => Promise<ImportResult>
+      verifyPin: (payload: { pin: string }) => Promise<VerifyPinResult>
+      getUsers: () => Promise<User[]>
+      addUser: (user: UserInput) => Promise<AuthUser>
+      updateUser: (user: {
+        id: number
+        name: string
+        role: string
+      }) => Promise<AuthUser>
+      changePin: (payload: {
+        id: number
+        oldPin: string
+        newPin: string
+      }) => Promise<{ ok: boolean }>
+      deleteUser: (id: number) => Promise<{ ok: boolean }>
+      resetPin: (payload: {
+        id: number
+        newPin: string
+      }) => Promise<{ ok: boolean }>
+      triggerSync: () => Promise<SyncResult>
+      getSyncStatus: () => Promise<SyncStatus>
+      getReceiptDetail: (payload: {
+        saleId: number
+      }) => Promise<ReceiptDetail | null>
+      openExternal: (url: string) => Promise<void>
     }
   }
 }

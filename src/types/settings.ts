@@ -6,6 +6,10 @@ export type Settings = {
   tax_percent: number
   logo_path: string
   receipt_footer: string
+  supabase_url: string
+  supabase_key: string
+  auto_sync: number
+  last_sync: string
 }
 
 export type SettingsInput = {
@@ -15,4 +19,7 @@ export type SettingsInput = {
   tax_percent: number
   logo_path: string
   receipt_footer: string
+  supabase_url?: string
+  supabase_key?: string
+  auto_sync?: number
 }

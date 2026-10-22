@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Category } from '../types/category.ts'
 import type {
   ImportMode,
@@ -62,6 +62,16 @@ export default function Products({
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null)
   const [importMode, setImportMode] = useState<ImportMode>('skip')
   const [importing, setImporting] = useState(false)
+  const [duplicateWarning, setDuplicateWarning] = useState<{
+    code: string
+    name: string
+  } | null>(null)
+  const salePriceRef = useRef<HTMLInputElement>(null)
+  const audioCtx = useRef<AudioContext | null>(null)
+  const scanBuffer = useRef('')
+  const lastKeyTime = useRef(0)
+
+  const isFormOpen = modalOpen
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -101,6 +111,7 @@ export default function Products({
     setEditingId(null)
     setForm(emptyForm)
     setBarcodeError(null)
+    setDuplicateWarning(null)
     setModalOpen(true)
   }
 
@@ -115,6 +126,7 @@ export default function Products({
       stock_qty: String(product.stock_qty ?? ''),
     })
     setBarcodeError(null)
+    setDuplicateWarning(null)
     setModalOpen(true)
   }
 
@@ -249,6 +261,104 @@ export default function Products({
     } finally {
       setImporting(false)
     }
+  }
+
+  const playBeep = useCallback((freq: number) => {
+    try {
+      const ctx = audioCtx.current ?? new AudioContext()
+      audioCtx.current = ctx
+      if (ctx.state === 'suspended') void ctx.resume()
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'square'
+      osc.frequency.value = freq
+      const now = ctx.currentTime
+      gain.gain.setValueAtTime(0.08, now)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(now)
+      osc.stop(now + 0.12)
+    } catch {
+      // Audio unavailable; beeps are best-effort.
+    }
+  }, [])
+
+  const handleScannedBarcode = useCallback(
+    async (code: string) => {
+      setForm((prev) => ({ ...prev, barcode: code }))
+      setBarcodeError(null)
+      setDuplicateWarning(null)
+      playBeep(880)
+
+      const api = getElectronApi()
+      if (!api) return
+
+      try {
+        const rows = await api.getProducts()
+        const dup = rows.find(
+          (p) =>
+            p.id !== editingId &&
+            p.barcode != null &&
+            p.barcode.trim().toLowerCase() === code.toLowerCase(),
+        )
+        if (dup) {
+          playBeep(220)
+          setDuplicateWarning({ code, name: dup.name })
+        } else {
+          salePriceRef.current?.focus()
+        }
+      } catch {
+        salePriceRef.current?.focus()
+      }
+    },
+    [editingId, playBeep],
+  )
+
+  useEffect(() => {
+    if (!isFormOpen) return
+
+    scanBuffer.current = ''
+    lastKeyTime.current = 0
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const tag = target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+
+      if (e.key.length === 1) {
+        const now = Date.now()
+        if (now - lastKeyTime.current < 100) {
+          scanBuffer.current += e.key
+        } else {
+          scanBuffer.current = e.key
+        }
+        lastKeyTime.current = now
+        return
+      }
+
+      if (e.key === 'Enter') {
+        const code = scanBuffer.current
+        scanBuffer.current = ''
+        lastKeyTime.current = 0
+        if (code.length < 3) return
+        void handleScannedBarcode(code)
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isFormOpen, handleScannedBarcode])
+
+  function confirmDuplicateBarcode() {
+    setDuplicateWarning(null)
+    salePriceRef.current?.focus()
+  }
+
+  function cancelDuplicateBarcode() {
+    setDuplicateWarning(null)
+    updateField('barcode', '')
   }
 
   // A product saved before categories existed may hold a value that is no
@@ -405,7 +515,7 @@ export default function Products({
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') e.preventDefault()
                   }}
-                  className={inputClass()}
+                  className={`${inputClass()} barcode-field`}
                 />
                 {barcodeError && (
                   <span className="mt-1 block text-xs text-red-600 dark:text-red-400">
@@ -413,6 +523,32 @@ export default function Products({
                   </span>
                 )}
               </label>
+
+              {duplicateWarning && form.barcode === duplicateWarning.code && (
+                <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200">
+                  <p className="mb-2">
+                    This barcode already exists — belongs to:{' '}
+                    <span className="font-medium">{duplicateWarning.name}</span>
+                    . Save anyway?
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={confirmDuplicateBarcode}
+                      className="rounded-lg bg-amber-600 px-3 py-1 text-xs font-medium text-white hover:bg-amber-700"
+                    >
+                      Confirm
+                    </button>
+                    <button
+                      type="button"
+                      onClick={cancelDuplicateBarcode}
+                      className="rounded-lg border border-amber-300 px-3 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:text-amber-200 dark:hover:bg-amber-900/40"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
               <label className="mb-3 block text-sm text-slate-700 dark:text-zinc-400">
                 Category
                 <select
@@ -442,6 +578,7 @@ export default function Products({
               <label className="mb-3 block text-sm text-slate-700 dark:text-zinc-400">
                 Sale price
                 <input
+                  ref={salePriceRef}
                   type="number"
                   min="0"
                   step="0.01"

@@ -68,9 +68,21 @@ db.exec(`
     logo_path TEXT DEFAULT '',
     receipt_footer TEXT DEFAULT 'Thank you for your business'
   );
+
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    pin TEXT NOT NULL,
+    role TEXT DEFAULT 'cashier',
+    last_login TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
 `);
 
 db.prepare("INSERT OR IGNORE INTO settings (id) VALUES (1)").run();
+db.prepare(
+  "INSERT OR IGNORE INTO users (id, name, pin, role) VALUES (1, 'Admin', '1234', 'admin')",
+).run();
 
 // Migration: sale_items created before product_name existed.
 const saleItemColumns = db.prepare("PRAGMA table_info(sale_items)").all();
@@ -91,6 +103,28 @@ try {
 }
 try {
   db.exec("ALTER TABLE sales ADD COLUMN due_amount REAL DEFAULT 0");
+} catch {
+  // Column already exists.
+}
+
+// Migration: cloud sync settings columns.
+try {
+  db.exec("ALTER TABLE settings ADD COLUMN supabase_url TEXT DEFAULT ''");
+} catch {
+  // Column already exists.
+}
+try {
+  db.exec("ALTER TABLE settings ADD COLUMN supabase_key TEXT DEFAULT ''");
+} catch {
+  // Column already exists.
+}
+try {
+  db.exec("ALTER TABLE settings ADD COLUMN auto_sync INTEGER DEFAULT 0");
+} catch {
+  // Column already exists.
+}
+try {
+  db.exec("ALTER TABLE settings ADD COLUMN last_sync TEXT DEFAULT ''");
 } catch {
   // Column already exists.
 }

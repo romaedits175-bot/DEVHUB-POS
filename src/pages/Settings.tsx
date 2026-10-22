@@ -1,12 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Settings, SettingsInput } from '../types/settings.ts'
+import type { User } from '../types/user.ts'
 import { getElectronApi } from '../lib/electronApi.ts'
+import { useAuth } from '../contexts/AuthContext.tsx'
 
 function inputClass() {
   return 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-500'
 }
 
+function formatDateTime(value: string | null): string {
+  if (!value) return '—'
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return '—'
+  return d.toLocaleString('en-GB')
+}
+
+function cardClass() {
+  return 'rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900'
+}
+
 export default function SettingsPage() {
+  const { currentUser } = useAuth()
+  const isAdmin = currentUser?.role === 'admin'
+
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
@@ -18,6 +34,27 @@ export default function SettingsPage() {
   const [receiptFooter, setReceiptFooter] = useState('')
   const [logo, setLogo] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
+
+  const [syncUrl, setSyncUrl] = useState('')
+  const [syncKey, setSyncKey] = useState('')
+  const [autoSync, setAutoSync] = useState(false)
+  const [lastSync, setLastSync] = useState<string | null>(null)
+  const [syncStatus, setSyncStatus] = useState<'never' | 'synced' | 'error'>(
+    'never',
+  )
+  const [syncing, setSyncing] = useState(false)
+  const [syncMsg, setSyncMsg] = useState<string | null>(null)
+  const [syncErr, setSyncErr] = useState<string | null>(null)
+
+  const [users, setUsers] = useState<User[]>([])
+  const [staffMsg, setStaffMsg] = useState<string | null>(null)
+  const [staffErr, setStaffErr] = useState<string | null>(null)
+  const [newUserName, setNewUserName] = useState('')
+  const [newUserPin, setNewUserPin] = useState('')
+  const [newUserRole, setNewUserRole] = useState<'cashier' | 'admin'>(
+    'cashier',
+  )
+  const [addingUser, setAddingUser] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -37,6 +74,11 @@ export default function SettingsPage() {
       setTaxPercent(String(s.tax_percent ?? ''))
       setReceiptFooter(s.receipt_footer ?? '')
       setLogo(s.logo_path ?? '')
+      setSyncUrl(s.supabase_url ?? '')
+      setSyncKey(s.supabase_key ?? '')
+      setAutoSync(Number(s.auto_sync) === 1)
+      setLastSync(s.last_sync || null)
+      setSyncStatus(s.last_sync ? 'synced' : 'never')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load settings')
     } finally {
@@ -44,9 +86,23 @@ export default function SettingsPage() {
     }
   }, [])
 
+  const loadUsers = useCallback(async () => {
+    const api = getElectronApi()
+    if (!api || !isAdmin) return
+    try {
+      setUsers(await api.getUsers())
+    } catch (e) {
+      setStaffErr(e instanceof Error ? e.message : 'Failed to load users')
+    }
+  }, [isAdmin])
+
   useEffect(() => {
     void load()
   }, [load])
+
+  useEffect(() => {
+    void loadUsers()
+  }, [loadUsers])
 
   useEffect(() => {
     if (!success) return
@@ -64,24 +120,29 @@ export default function SettingsPage() {
     reader.readAsDataURL(file)
   }
 
+  function buildPayload(): SettingsInput {
+    return {
+      shop_name: shopName.trim(),
+      shop_address: shopAddress.trim(),
+      shop_phone: shopPhone.trim(),
+      tax_percent: Number(taxPercent) || 0,
+      logo_path: logo,
+      receipt_footer: receiptFooter,
+      supabase_url: syncUrl.trim(),
+      supabase_key: syncKey.trim(),
+      auto_sync: autoSync ? 1 : 0,
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     const api = getElectronApi()
     if (!api) return
-
     setSaving(true)
     setError(null)
     setSuccess(false)
     try {
-      const payload: SettingsInput = {
-        shop_name: shopName.trim(),
-        shop_address: shopAddress.trim(),
-        shop_phone: shopPhone.trim(),
-        tax_percent: Number(taxPercent) || 0,
-        logo_path: logo,
-        receipt_footer: receiptFooter,
-      }
-      await api.updateSettings(payload)
+      await api.updateSettings(buildPayload())
       setSuccess(true)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed')
@@ -90,18 +151,118 @@ export default function SettingsPage() {
     }
   }
 
+  async function handleSaveSync() {
+    const api = getElectronApi()
+    if (!api) return
+    setSaving(true)
+    setSyncMsg(null)
+    setSyncErr(null)
+    try {
+      await api.updateSettings(buildPayload())
+      setSyncMsg('Credentials saved.')
+    } catch (err) {
+      setSyncErr(err instanceof Error ? err.message : 'Save failed')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleSyncNow() {
+    const api = getElectronApi()
+    if (!api) return
+    setSyncing(true)
+    setSyncMsg(null)
+    setSyncErr(null)
+    try {
+      const result = await api.triggerSync()
+      if (result.success) {
+        setSyncMsg(`Synced ${result.synced ?? 0} sales`)
+        setSyncStatus('synced')
+        const status = await api.getSyncStatus()
+        setLastSync(status.last_sync)
+      } else {
+        setSyncErr(result.error || 'Sync failed')
+        setSyncStatus('error')
+      }
+    } catch (err) {
+      setSyncErr(err instanceof Error ? err.message : 'Sync failed')
+      setSyncStatus('error')
+    } finally {
+      setSyncing(false)
+    }
+  }
+
+  async function handleAddUser(e: React.FormEvent) {
+    e.preventDefault()
+    const api = getElectronApi()
+    if (!api) return
+    const name = newUserName.trim()
+    const pin = newUserPin.trim()
+    if (!name || !pin) {
+      setStaffErr('Name and PIN are required.')
+      return
+    }
+    setAddingUser(true)
+    setStaffMsg(null)
+    setStaffErr(null)
+    try {
+      await api.addUser({ name, pin, role: newUserRole })
+      setNewUserName('')
+      setNewUserPin('')
+      setNewUserRole('cashier')
+      setStaffMsg('User added.')
+      await loadUsers()
+    } catch (err) {
+      setStaffErr(err instanceof Error ? err.message : 'Failed to add user')
+    } finally {
+      setAddingUser(false)
+    }
+  }
+
+  async function handleResetPin(user: User) {
+    const api = getElectronApi()
+    if (!api) return
+    const newPin = window.prompt(`Enter new 4-digit PIN for ${user.name}`)
+    if (!newPin) return
+    setStaffMsg(null)
+    setStaffErr(null)
+    try {
+      await api.resetPin({ id: user.id, newPin })
+      setStaffMsg(`PIN reset for ${user.name}.`)
+    } catch (err) {
+      setStaffErr(err instanceof Error ? err.message : 'Failed to reset PIN')
+    }
+  }
+
+  async function handleDeleteUser(user: User) {
+    const api = getElectronApi()
+    if (!api) return
+    if (!confirm(`Delete user "${user.name}"?`)) return
+    setStaffMsg(null)
+    setStaffErr(null)
+    try {
+      await api.deleteUser(user.id)
+      setStaffMsg('User deleted.')
+      await loadUsers()
+    } catch (err) {
+      setStaffErr(err instanceof Error ? err.message : 'Failed to delete user')
+    }
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 p-6 dark:bg-zinc-950">
-      <div className="mx-auto max-w-xl">
-        <h1 className="mb-4 text-2xl font-semibold text-slate-900 dark:text-zinc-100">Settings</h1>
+      <div className="mx-auto max-w-2xl space-y-6">
+        <h1 className="text-2xl font-semibold text-slate-900 dark:text-zinc-100">
+          Settings
+        </h1>
 
         {error && (
-          <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
+          <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
             {error}
           </p>
         )}
         {success && (
-          <p className="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-2 text-sm text-green-800 dark:border-green-800 dark:bg-green-900/30 dark:text-green-200">
+          <p className="rounded-lg border border-green-200 bg-green-50 px-4 py-2 text-sm text-green-800 dark:border-green-800 dark:bg-green-900/30 dark:text-green-200">
             Settings saved.
           </p>
         )}
@@ -111,7 +272,7 @@ export default function SettingsPage() {
         ) : (
           <form
             onSubmit={(e) => void handleSubmit(e)}
-            className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
+            className={cardClass()}
           >
             <label className="mb-3 block text-sm text-slate-700 dark:text-zinc-400">
               Shop Name
@@ -179,7 +340,9 @@ export default function SettingsPage() {
                   </button>
                 </div>
               ) : (
-                <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">No logo uploaded.</p>
+                <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">
+                  No logo uploaded.
+                </p>
               )}
               <input
                 ref={fileRef}
@@ -200,6 +363,212 @@ export default function SettingsPage() {
               </button>
             </div>
           </form>
+        )}
+
+        {isAdmin && (
+          <section className={cardClass()}>
+            <h2 className="mb-1 text-lg font-semibold text-slate-900 dark:text-zinc-100">
+              Staff Management
+            </h2>
+            <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200">
+              Default admin PIN is 1234 — use the "Change PIN" button in the
+              sidebar to change it immediately.
+            </p>
+
+            {staffErr && (
+              <p className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
+                {staffErr}
+              </p>
+            )}
+            {staffMsg && (
+              <p className="mb-3 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800 dark:border-green-800 dark:bg-green-900/30 dark:text-green-200">
+                {staffMsg}
+              </p>
+            )}
+
+            <div className="mb-4 overflow-hidden rounded-lg border border-slate-200 dark:border-zinc-800">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-200 bg-slate-100 text-slate-700 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-400">
+                  <tr>
+                    <th className="px-3 py-2 font-medium">Name</th>
+                    <th className="px-3 py-2 font-medium">Role</th>
+                    <th className="px-3 py-2 font-medium">Last login</th>
+                    <th className="px-3 py-2 text-right font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {users.map((u) => (
+                    <tr
+                      key={u.id}
+                      className="border-b border-slate-100 last:border-0 dark:border-zinc-800"
+                    >
+                      <td className="px-3 py-2 font-medium text-slate-900 dark:text-zinc-100">
+                        {u.name}
+                      </td>
+                      <td className="px-3 py-2 text-slate-600 dark:text-zinc-400">
+                        {u.role}
+                      </td>
+                      <td className="px-3 py-2 text-slate-600 dark:text-zinc-400">
+                        {formatDateTime(u.last_login)}
+                      </td>
+                      <td className="space-x-2 px-3 py-2 text-right">
+                        <button
+                          type="button"
+                          onClick={() => void handleResetPin(u)}
+                          className="text-slate-700 hover:underline dark:text-zinc-400"
+                        >
+                          Reset PIN
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteUser(u)}
+                          className="text-red-600 hover:underline dark:text-red-400"
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <form
+              onSubmit={(e) => void handleAddUser(e)}
+              className="flex flex-wrap items-end gap-2"
+            >
+              <label className="flex-1 text-sm text-slate-700 dark:text-zinc-400">
+                Name
+                <input
+                  value={newUserName}
+                  onChange={(e) => setNewUserName(e.target.value)}
+                  className={inputClass()}
+                />
+              </label>
+              <label className="w-28 text-sm text-slate-700 dark:text-zinc-400">
+                PIN (4 digits)
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={newUserPin}
+                  onChange={(e) =>
+                    setNewUserPin(e.target.value.replace(/\D/g, ''))
+                  }
+                  className={inputClass()}
+                />
+              </label>
+              <label className="text-sm text-slate-700 dark:text-zinc-400">
+                Role
+                <select
+                  value={newUserRole}
+                  onChange={(e) =>
+                    setNewUserRole(e.target.value as 'cashier' | 'admin')
+                  }
+                  className={inputClass()}
+                >
+                  <option value="cashier">cashier</option>
+                  <option value="admin">admin</option>
+                </select>
+              </label>
+              <button
+                type="submit"
+                disabled={addingUser || !getElectronApi()}
+                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+              >
+                {addingUser ? 'Adding…' : 'Add User'}
+              </button>
+            </form>
+          </section>
+        )}
+
+        {isAdmin && (
+          <section className={cardClass()}>
+            <h2 className="mb-1 text-lg font-semibold text-slate-900 dark:text-zinc-100">
+              Cloud Sync
+            </h2>
+            <p className="mb-4 text-sm text-slate-500 dark:text-zinc-400">
+              Get these values from supabase.com → Your Project → Settings → API
+            </p>
+
+            {syncErr && (
+              <p className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
+                {syncErr}
+              </p>
+            )}
+            {syncMsg && (
+              <p className="mb-3 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800 dark:border-green-800 dark:bg-green-900/30 dark:text-green-200">
+                {syncMsg}
+              </p>
+            )}
+
+            <label className="mb-3 block text-sm text-slate-700 dark:text-zinc-400">
+              Supabase URL
+              <input
+                value={syncUrl}
+                onChange={(e) => setSyncUrl(e.target.value)}
+                placeholder="https://xxxx.supabase.co"
+                className={inputClass()}
+              />
+            </label>
+            <label className="mb-3 block text-sm text-slate-700 dark:text-zinc-400">
+              Supabase Anon Key
+              <input
+                type="password"
+                value={syncKey}
+                onChange={(e) => setSyncKey(e.target.value)}
+                placeholder="eyJhbGciOi…"
+                className={inputClass()}
+              />
+            </label>
+            <label className="mb-4 flex items-center gap-2 text-sm text-slate-700 dark:text-zinc-300">
+              <input
+                type="checkbox"
+                checked={autoSync}
+                onChange={(e) => setAutoSync(e.target.checked)}
+                className="h-4 w-4"
+              />
+              Auto-sync every 5 minutes
+            </label>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleSaveSync()}
+                disabled={saving || !getElectronApi()}
+                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+              >
+                {saving ? 'Saving…' : 'Save Credentials'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSyncNow()}
+                disabled={syncing || !getElectronApi()}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
+              >
+                {syncing ? 'Syncing…' : 'Sync Now'}
+              </button>
+            </div>
+
+            <div className="mt-4 flex items-center gap-2 text-sm text-slate-600 dark:text-zinc-400">
+              <span
+                className={`h-2.5 w-2.5 rounded-full ${
+                  syncStatus === 'synced'
+                    ? 'bg-emerald-500'
+                    : syncStatus === 'error'
+                      ? 'bg-red-500'
+                      : 'bg-zinc-400'
+                }`}
+              />
+              <span>
+                {syncStatus === 'synced'
+                  ? 'Last synced: ' + formatDateTime(lastSync)
+                  : syncStatus === 'error'
+                    ? 'Sync error — see message above'
+                    : 'Never synced'}
+              </span>
+            </div>
+          </section>
         )}
       </div>
     </div>

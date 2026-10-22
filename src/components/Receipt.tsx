@@ -39,8 +39,52 @@ export default function Receipt({ sale, items }: ReceiptProps) {
     minute: '2-digit',
   })
 
+  const buildWhatsAppText = () => {
+    const lines: string[] = []
+    lines.push(`*${shopName}*`)
+    lines.push(`Invoice: ${sale.invoice_number}`)
+    lines.push(`Date: ${dateStr} ${timeStr}`)
+    lines.push('')
+    for (const item of items) {
+      lines.push(
+        `${item.product_name}  ${item.quantity}x  ${formatPKR(
+          item.unit_price,
+        )}  ${formatPKR(item.quantity * item.unit_price)}`,
+      )
+    }
+    lines.push('')
+    lines.push('─────────────────')
+    lines.push(`Subtotal:    ${formatPKR(sale.subtotal)}`)
+    if (sale.discount > 0) lines.push(`Discount:    ${formatPKR(sale.discount)}`)
+    if (sale.tax > 0) lines.push(`Tax:         ${formatPKR(sale.tax)}`)
+    lines.push(`*Total:      ${formatPKR(sale.total)}*`)
+    lines.push(`Payment:     ${sale.payment_method}`)
+    if (sale.due_amount != null && sale.due_amount > 0) {
+      if (sale.customer_name) lines.push(`Customer: ${sale.customer_name}`)
+      lines.push(
+        `Paid: ${formatPKR(sale.paid_amount ?? 0)}  Due: ${formatPKR(
+          sale.due_amount,
+        )}`,
+      )
+    }
+    lines.push('─────────────────')
+    lines.push('Thank you for your business!')
+    return lines.join('\n')
+  }
+
+  const handleShare = () => {
+    const url = `https://wa.me/?text=${encodeURIComponent(buildWhatsAppText())}`
+    const api = getElectronApi()
+    if (api) {
+      void api.openExternal(url).catch(() => window.open(url, '_blank'))
+    } else {
+      window.open(url, '_blank')
+    }
+  }
+
   return (
-    <div className="w-[80mm] bg-white p-2 font-mono text-[12px] leading-snug text-black">
+    <>
+      <div className="w-[80mm] bg-white p-2 font-mono text-[12px] leading-snug text-black">
       <p className="text-center text-sm font-bold">{shopName}</p>
       {shopAddress && <p className="text-center">{shopAddress}</p>}
       {shopPhone && <p className="text-center">{shopPhone}</p>}
@@ -131,6 +175,16 @@ export default function Receipt({ sale, items }: ReceiptProps) {
       <div className="my-2 border-t border-dashed border-slate-400" />
 
       {footer && <p className="text-center">{footer}</p>}
-    </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={handleShare}
+        className="no-print mt-3 flex w-[80mm] items-center justify-center gap-2 rounded-md bg-[#25D366] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1fb457]"
+      >
+        <span aria-hidden="true">💬</span>
+        Share via WhatsApp
+      </button>
+    </>
   )
 }

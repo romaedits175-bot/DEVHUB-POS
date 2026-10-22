@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from "electron";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -21,6 +21,20 @@ if (!gotTheLock) {
 async function initDatabase() {
   const mod = await import("./database.js");
   db = mod.default;
+}
+
+let syncTimer = null;
+
+// Debounce rapid local writes into a single cloud sync shortly after they land.
+// No-op when sync isn't configured; never lets a failure crash the app.
+function syncAfterChange() {
+  if (syncTimer) return;
+  syncTimer = setTimeout(() => {
+    syncTimer = null;
+    void import("./sync.js")
+      .then((mod) => mod.syncNow())
+      .catch(() => {});
+  }, 500);
 }
 
 function registerProductHandlers() {
@@ -59,6 +73,7 @@ function registerProductHandlers() {
       sale_price: Number(product.sale_price) || 0,
       stock_qty: Number(product.stock_qty) || 0,
     });
+    syncAfterChange();
     return { id: Number(result.lastInsertRowid), ...product };
   });
 
@@ -82,11 +97,13 @@ function registerProductHandlers() {
       sale_price: Number(product.sale_price) || 0,
       stock_qty: Number(product.stock_qty) || 0,
     });
+    syncAfterChange();
     return { id, ...product };
   });
 
   ipcMain.handle("delete-product", (_event, id) => {
     db.prepare("DELETE FROM products WHERE id = ?").run(id);
+    syncAfterChange();
     return { ok: true };
   });
 }
@@ -102,11 +119,13 @@ function registerCategoryHandlers() {
     const result = db
       .prepare("INSERT INTO categories (name) VALUES (?)")
       .run(name);
+    syncAfterChange();
     return { id: Number(result.lastInsertRowid), name };
   });
 
   ipcMain.handle("delete-category", (_event, id) => {
     db.prepare("DELETE FROM categories WHERE id = ?").run(id);
+    syncAfterChange();
     return { ok: true };
   });
 }
@@ -216,7 +235,9 @@ function registerSaleHandlers() {
       };
     });
 
-    return complete();
+    const result = complete();
+    syncAfterChange();
+    return result;
   });
 }
 
@@ -293,6 +314,7 @@ function registerSaleHistoryHandlers() {
       db.prepare("DELETE FROM sales WHERE id = ?").run(saleId);
     });
     remove();
+    syncAfterChange();
     return { ok: true };
   });
 }
@@ -395,7 +417,10 @@ function registerSettingsHandlers() {
          shop_phone = @shop_phone,
          tax_percent = @tax_percent,
          logo_path = @logo_path,
-         receipt_footer = @receipt_footer
+         receipt_footer = @receipt_footer,
+         supabase_url = @supabase_url,
+         supabase_key = @supabase_key,
+         auto_sync = @auto_sync
        WHERE id = 1`,
     ).run({
       shop_name: settings.shop_name ?? "",
@@ -404,8 +429,22 @@ function registerSettingsHandlers() {
       tax_percent: Number(settings.tax_percent) || 0,
       logo_path: settings.logo_path ?? "",
       receipt_footer: settings.receipt_footer ?? "",
+      supabase_url: settings.supabase_url ?? "",
+      supabase_key: settings.supabase_key ?? "",
+      auto_sync: settings.auto_sync ? 1 : 0,
     });
-    return db.prepare("SELECT * FROM settings WHERE id = 1").get();
+    const row = db.prepare("SELECT * FROM settings WHERE id = 1").get();
+    void import("./sync.js")
+      .then((mod) =>
+        mod.initSync(
+          row.supabase_url,
+          row.supabase_key,
+          Number(row.auto_sync) === 1,
+        ),
+      )
+      .catch(() => {});
+    syncAfterChange();
+    return row;
   });
 }
 
@@ -422,6 +461,7 @@ function registerCustomerHandlers() {
     const result = db
       .prepare("INSERT INTO customers (name, phone) VALUES (@name, @phone)")
       .run({ name: customer.name, phone: customer.phone ?? null });
+    syncAfterChange();
     return {
       id: Number(result.lastInsertRowid),
       name: customer.name,
@@ -434,6 +474,7 @@ function registerCustomerHandlers() {
     db.prepare(
       "UPDATE customers SET name = @name, phone = @phone WHERE id = @id",
     ).run({ id, name: customer.name, phone: customer.phone ?? null });
+    syncAfterChange();
     return db
       .prepare("SELECT id, name, phone, total_due FROM customers WHERE id = ?")
       .get(id);
@@ -448,6 +489,7 @@ function registerCustomerHandlers() {
       throw new Error("Cannot delete a customer with an outstanding balance.");
     }
     db.prepare("DELETE FROM customers WHERE id = ?").run(id);
+    syncAfterChange();
     return { ok: true };
   });
 
@@ -511,11 +553,208 @@ function registerCustomerHandlers() {
       ).run(safeAmount, customer_id);
     });
     pay();
+    syncAfterChange();
 
     return db
       .prepare("SELECT id, name, phone, total_due FROM customers WHERE id = ?")
       .get(customer_id);
   });
+}
+
+function registerUserHandlers() {
+  ipcMain.handle("verify-pin", (_event, payload) => {
+    const pin = String(payload?.pin ?? "").trim();
+    if (!pin) return { success: false };
+    const user = db
+      .prepare("SELECT id, name, role FROM users WHERE pin = ?")
+      .get(pin);
+    if (!user) return { success: false };
+    db.prepare("UPDATE users SET last_login = ? WHERE id = ?").run(
+      new Date().toISOString(),
+      user.id,
+    );
+    return {
+      success: true,
+      user: { id: user.id, name: user.name, role: user.role },
+    };
+  });
+
+  ipcMain.handle("get-users", () => {
+    return db
+      .prepare(
+        "SELECT id, name, pin, role, last_login, created_at FROM users ORDER BY id",
+      )
+      .all();
+  });
+
+  ipcMain.handle("add-user", (_event, payload) => {
+    const name = String(payload?.name ?? "").trim();
+    const pin = String(payload?.pin ?? "").trim();
+    const role = payload?.role === "admin" ? "admin" : "cashier";
+    if (!name) throw new Error("Name is required.");
+    if (!pin) throw new Error("PIN is required.");
+    if (!/^\d{4}$/.test(pin)) throw new Error("PIN must be 4 digits.");
+    const result = db
+      .prepare("INSERT INTO users (name, pin, role) VALUES (?, ?, ?)")
+      .run(name, pin, role);
+    return { id: Number(result.lastInsertRowid), name, role };
+  });
+
+  ipcMain.handle("update-user", (_event, payload) => {
+    const id = Number(payload?.id);
+    const name = String(payload?.name ?? "").trim();
+    const role = payload?.role === "admin" ? "admin" : "cashier";
+    if (!name) throw new Error("Name is required.");
+    const target = db.prepare("SELECT role FROM users WHERE id = ?").get(id);
+    if (!target) throw new Error("User not found.");
+    if (target.role === "admin" && role !== "admin") {
+      const adminCount = db
+        .prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'")
+        .get().n;
+      if (adminCount <= 1) {
+        throw new Error("Cannot change the role of the last admin.");
+      }
+    }
+    db.prepare("UPDATE users SET name = ?, role = ? WHERE id = ?").run(
+      name,
+      role,
+      id,
+    );
+    return { id, name, role };
+  });
+
+  ipcMain.handle("change-pin", (_event, payload) => {
+    const id = Number(payload?.id);
+    const oldPin = String(payload?.oldPin ?? "");
+    const newPin = String(payload?.newPin ?? "").trim();
+    if (!newPin) throw new Error("New PIN is required.");
+    if (!/^\d{4}$/.test(newPin)) throw new Error("New PIN must be 4 digits.");
+    const user = db.prepare("SELECT pin FROM users WHERE id = ?").get(id);
+    if (!user) throw new Error("User not found.");
+    if (user.pin !== oldPin) throw new Error("Current PIN is incorrect.");
+    db.prepare("UPDATE users SET pin = ? WHERE id = ?").run(newPin, id);
+    return { ok: true };
+  });
+
+  ipcMain.handle("delete-user", (_event, id) => {
+    const target = db.prepare("SELECT role FROM users WHERE id = ?").get(id);
+    if (!target) return { ok: true };
+    if (target.role === "admin") {
+      const adminCount = db
+        .prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'")
+        .get().n;
+      if (adminCount <= 1) throw new Error("Cannot delete the last admin.");
+    }
+    db.prepare("DELETE FROM users WHERE id = ?").run(id);
+    return { ok: true };
+  });
+
+  ipcMain.handle("reset-pin", (_event, payload) => {
+    const id = Number(payload?.id);
+    const newPin = String(payload?.newPin ?? "").trim();
+    if (!newPin) throw new Error("New PIN is required.");
+    if (!/^\d{4}$/.test(newPin)) throw new Error("New PIN must be 4 digits.");
+    const exists = db.prepare("SELECT id FROM users WHERE id = ?").get(id);
+    if (!exists) throw new Error("User not found.");
+    db.prepare("UPDATE users SET pin = ? WHERE id = ?").run(newPin, id);
+    return { ok: true };
+  });
+}
+
+function registerSyncHandlers() {
+  ipcMain.handle("trigger-sync", async () => {
+    const settings = db
+      .prepare(
+        "SELECT supabase_url, supabase_key, auto_sync FROM settings WHERE id = 1",
+      )
+      .get();
+    if (!settings?.supabase_url || !settings?.supabase_key) {
+      return { success: false, error: "Not configured" };
+    }
+    const mod = await import("./sync.js");
+    mod.initSync(
+      settings.supabase_url,
+      settings.supabase_key,
+      Number(settings.auto_sync) === 1,
+    );
+    return mod.syncToCloud();
+  });
+
+  ipcMain.handle("get-sync-status", () => {
+    const settings = db
+      .prepare(
+        "SELECT supabase_url, supabase_key, auto_sync, last_sync FROM settings WHERE id = 1",
+      )
+      .get();
+    return {
+      last_sync: settings?.last_sync || null,
+      auto_sync: Number(settings?.auto_sync) === 1,
+      configured: Boolean(settings?.supabase_url && settings?.supabase_key),
+    };
+  });
+}
+
+function registerReceiptHandlers() {
+  ipcMain.handle("get-receipt-detail", (_event, payload) => {
+    const saleId = Number(payload?.saleId);
+    const sale = db
+      .prepare(
+        `SELECT id, invoice_number, subtotal, discount, tax, total,
+                payment_method, created_at, customer_id, paid_amount, due_amount
+         FROM sales WHERE id = ?`,
+      )
+      .get(saleId);
+    if (!sale) return null;
+
+    const items = db
+      .prepare(
+        `SELECT id, sale_id, product_id, product_name, quantity, unit_price, line_total
+         FROM sale_items WHERE sale_id = ? ORDER BY id`,
+      )
+      .all(saleId);
+
+    const customer =
+      sale.customer_id != null
+        ? (db
+            .prepare("SELECT name, phone, total_due FROM customers WHERE id = ?")
+            .get(sale.customer_id) ?? null)
+        : null;
+
+    const shop = db
+      .prepare(
+        "SELECT shop_name, shop_address, shop_phone FROM settings WHERE id = 1",
+      )
+      .get();
+
+    return {
+      sale: { ...sale, created_at: toIsoTimestamp(sale.created_at) },
+      items,
+      customer,
+      shop,
+    };
+  });
+
+  ipcMain.handle("open-external", (_event, url) => {
+    if (typeof url !== "string" || !/^https?:\/\//i.test(url)) {
+      return { ok: false };
+    }
+    return shell.openExternal(url);
+  });
+}
+
+async function initSync() {
+  const settings = db
+    .prepare(
+      "SELECT supabase_url, supabase_key, auto_sync FROM settings WHERE id = 1",
+    )
+    .get();
+  if (!settings?.supabase_url || !settings?.supabase_key) return;
+  const mod = await import("./sync.js");
+  mod.initSync(
+    settings.supabase_url,
+    settings.supabase_key,
+    Number(settings.auto_sync) === 1,
+  );
 }
 
 // ---------- Excel export / import ----------
@@ -1087,7 +1326,9 @@ function registerExcelHandlers() {
       return { inserted, updated, skipped };
     });
 
-    return run();
+    const result = run();
+    syncAfterChange();
+    return result;
   });
 }
 
@@ -1172,9 +1413,17 @@ if (gotTheLock) {
       registerDashboardHandlers();
       registerSettingsHandlers();
       registerCustomerHandlers();
+      registerUserHandlers();
+      registerSyncHandlers();
+      registerReceiptHandlers();
       registerExcelHandlers();
     } catch (err) {
       console.error("[electron] Database init failed:", err);
+    }
+    try {
+      await initSync();
+    } catch (err) {
+      console.error("[electron] Sync init failed:", err);
     }
     mainWindow = createWindow();
   });

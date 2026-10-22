@@ -6,6 +6,9 @@ import POS from './pages/POS.tsx'
 import Products from './pages/Products.tsx'
 import SalesHistory from './pages/SalesHistory.tsx'
 import Settings from './pages/Settings.tsx'
+import Login from './pages/Login.tsx'
+import ChangePinModal from './components/ChangePinModal.tsx'
+import { useAuth } from './contexts/AuthContext.tsx'
 
 const pages = [
   { id: 'dashboard', label: 'Dashboard' },
@@ -18,6 +21,8 @@ const pages = [
 ] as const
 
 type PageId = (typeof pages)[number]['id']
+
+const cashierPages: PageId[] = ['dashboard', 'pos', 'sales']
 
 function SettingsIcon() {
   return (
@@ -73,8 +78,10 @@ function MoonIcon() {
 }
 
 function App() {
+  const { currentUser, logout } = useAuth()
   const [page, setPage] = useState<PageId>('dashboard')
   const [pendingBarcode, setPendingBarcode] = useState<string | null>(null)
+  const [changePinOpen, setChangePinOpen] = useState(false)
   const [dark, setDark] = useState(
     () => document.documentElement.classList.contains('dark'),
   )
@@ -93,9 +100,26 @@ function App() {
     localStorage.setItem('pos-theme', next ? 'dark' : 'light')
   }
 
+  if (!currentUser) {
+    return <Login />
+  }
+
+  const visiblePages =
+    currentUser.role === 'admin'
+      ? pages
+      : pages.filter((p) => cashierPages.includes(p.id))
+  const currentPage: PageId = visiblePages.some((p) => p.id === page)
+    ? page
+    : 'dashboard'
+
+  function handleLock() {
+    setPage('dashboard')
+    logout()
+  }
+
   return (
     <div className="no-print flex min-h-screen bg-slate-50 dark:bg-zinc-950">
-      <nav className="w-52 shrink-0 border-r border-slate-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+      <nav className="flex w-52 shrink-0 flex-col border-r border-slate-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
         <div className="mb-4 flex items-center justify-between">
           <p className="px-2 text-sm font-semibold text-slate-900 dark:text-zinc-100">
             DevHub POS
@@ -109,14 +133,14 @@ function App() {
             {dark ? <SunIcon /> : <MoonIcon />}
           </button>
         </div>
-        <ul className="space-y-1">
-          {pages.map((p) => (
+        <ul className="flex-1 space-y-1">
+          {visiblePages.map((p) => (
             <li key={p.id}>
               <button
                 type="button"
                 onClick={() => setPage(p.id)}
                 className={`w-full rounded-lg px-3 py-2 text-left text-sm ${
-                  page === p.id
+                  currentPage === p.id
                     ? 'bg-slate-900 font-medium text-white dark:bg-zinc-100 dark:text-zinc-900'
                     : 'text-slate-700 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
                 }`}
@@ -133,22 +157,59 @@ function App() {
             </li>
           ))}
         </ul>
+        <div className="mt-4 border-t border-slate-200 pt-3 dark:border-zinc-800">
+          <div className="mb-2 flex items-center justify-between gap-2 px-1">
+            <p className="truncate text-sm font-medium text-slate-900 dark:text-zinc-100">
+              {currentUser.name}
+            </p>
+            <span
+              className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
+                currentUser.role === 'admin'
+                  ? 'bg-slate-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                  : 'bg-slate-200 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300'
+              }`}
+            >
+              {currentUser.role}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleLock}
+            className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+          >
+            🔒 Lock
+          </button>
+          <button
+            type="button"
+            onClick={() => setChangePinOpen(true)}
+            className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+          >
+            🔑 Change PIN
+          </button>
+        </div>
       </nav>
 
       <main className="min-w-0 flex-1">
-        {page === 'dashboard' && <Dashboard onNavigate={setPage} />}
-        {page === 'pos' && <POS onAddProduct={handleAddProduct} />}
-        {page === 'products' && (
+        {currentPage === 'dashboard' && <Dashboard onNavigate={setPage} />}
+        {currentPage === 'pos' && <POS onAddProduct={handleAddProduct} />}
+        {currentPage === 'products' && (
           <Products
             prefillBarcode={pendingBarcode}
             onPrefillConsumed={clearPendingBarcode}
           />
         )}
-        {page === 'categories' && <Categories />}
-        {page === 'customers' && <Customers />}
-        {page === 'sales' && <SalesHistory />}
-        {page === 'settings' && <Settings />}
+        {currentPage === 'categories' && <Categories />}
+        {currentPage === 'customers' && <Customers />}
+        {currentPage === 'sales' && <SalesHistory />}
+        {currentPage === 'settings' && <Settings />}
       </main>
+
+      {changePinOpen && (
+        <ChangePinModal
+          userId={currentUser.id}
+          onClose={() => setChangePinOpen(false)}
+        />
+      )}
     </div>
   )
 }

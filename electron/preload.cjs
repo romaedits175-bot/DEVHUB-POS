@@ -32,4 +32,15 @@ contextBridge.exposeInMainWorld("api", {
   importProductsPreview: () => ipcRenderer.invoke("import-products-preview"),
   importProductsConfirm: (payload) =>
     ipcRenderer.invoke("import-products-confirm", payload),
+  verifyPin: (payload) => ipcRenderer.invoke("verify-pin", payload),
+  getUsers: () => ipcRenderer.invoke("get-users"),
+  addUser: (user) => ipcRenderer.invoke("add-user", user),
+  updateUser: (user) => ipcRenderer.invoke("update-user", user),
+  changePin: (payload) => ipcRenderer.invoke("change-pin", payload),
+  deleteUser: (id) => ipcRenderer.invoke("delete-user", id),
+  resetPin: (payload) => ipcRenderer.invoke("reset-pin", payload),
+  triggerSync: () => ipcRenderer.invoke("trigger-sync"),
+  getSyncStatus: () => ipcRenderer.invoke("get-sync-status"),
+  getReceiptDetail: (payload) => ipcRenderer.invoke("get-receipt-detail", payload),
+  openExternal: (url) => ipcRenderer.invoke("open-external", url),
 });
