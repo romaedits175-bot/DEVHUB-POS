@@ -661,22 +661,39 @@ function registerUserHandlers() {
   });
 }
 
+async function loadConfiguredSync() {
+  const settings = db
+    .prepare(
+      "SELECT supabase_url, supabase_key, auto_sync FROM settings WHERE id = 1",
+    )
+    .get();
+  if (!settings?.supabase_url || !settings?.supabase_key) return null;
+  const mod = await import("./sync.js");
+  mod.initSync(
+    settings.supabase_url,
+    settings.supabase_key,
+    Number(settings.auto_sync) === 1,
+  );
+  return mod;
+}
+
 function registerSyncHandlers() {
+  // Legacy name — kept for the existing UI; now does push + pull.
   ipcMain.handle("trigger-sync", async () => {
-    const settings = db
-      .prepare(
-        "SELECT supabase_url, supabase_key, auto_sync FROM settings WHERE id = 1",
-      )
-      .get();
-    if (!settings?.supabase_url || !settings?.supabase_key) {
-      return { success: false, error: "Not configured" };
-    }
-    const mod = await import("./sync.js");
-    mod.initSync(
-      settings.supabase_url,
-      settings.supabase_key,
-      Number(settings.auto_sync) === 1,
-    );
+    const mod = await loadConfiguredSync();
+    if (!mod) return { success: false, error: "Not configured" };
+    return mod.syncAll();
+  });
+
+  ipcMain.handle("pull-sync", async () => {
+    const mod = await loadConfiguredSync();
+    if (!mod) return { success: false, error: "Not configured" };
+    return mod.syncFromCloud();
+  });
+
+  ipcMain.handle("push-sync", async () => {
+    const mod = await loadConfiguredSync();
+    if (!mod) return { success: false, error: "Not configured" };
     return mod.syncToCloud();
   });
 

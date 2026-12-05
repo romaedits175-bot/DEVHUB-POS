@@ -35,6 +35,8 @@ export type SyncStatus = {
 export type SyncResult = {
   success: boolean
   synced?: number
+  pushed?: number
+  pulled?: Record<string, number>
   timestamp?: string
   error?: string
 }

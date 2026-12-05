@@ -40,6 +40,8 @@ contextBridge.exposeInMainWorld("api", {
   deleteUser: (id) => ipcRenderer.invoke("delete-user", id),
   resetPin: (payload) => ipcRenderer.invoke("reset-pin", payload),
   triggerSync: () => ipcRenderer.invoke("trigger-sync"),
+  pullSync: () => ipcRenderer.invoke("pull-sync"),
+  pushSync: () => ipcRenderer.invoke("push-sync"),
   getSyncStatus: () => ipcRenderer.invoke("get-sync-status"),
   getReceiptDetail: (payload) => ipcRenderer.invoke("get-receipt-detail", payload),
   openExternal: (url) => ipcRenderer.invoke("open-external", url),

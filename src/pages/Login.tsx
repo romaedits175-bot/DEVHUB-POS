@@ -10,16 +10,21 @@ export default function Login() {
   const [shakeKey, setShakeKey] = useState(0)
   const [checking, setChecking] = useState(false)
   const timerRef = useRef<number | null>(null)
+  const checkingRef = useRef(false)
+  const pinRef = useRef('')
 
   const submit = useCallback(
     async (value: string) => {
       if (!value) return
+      checkingRef.current = true
       setChecking(true)
       const ok = await login(value)
+      checkingRef.current = false
       setChecking(false)
       if (!ok) {
         setError(true)
         setShakeKey((k) => k + 1)
+        pinRef.current = ''
         setPin('')
         if (timerRef.current != null) window.clearTimeout(timerRef.current)
         timerRef.current = window.setTimeout(() => setError(false), 2000)
@@ -34,21 +39,59 @@ export default function Login() {
     }
   }, [])
 
-  function pressDigit(digit: string) {
-    if (checking) return
-    setError(false)
-    setPin((prev) => {
-      if (prev.length >= PIN_LENGTH) return prev
+  const pressDigit = useCallback(
+    (digit: string) => {
+      if (checkingRef.current) return
+      setError(false)
+      const prev = pinRef.current
+      if (prev.length >= PIN_LENGTH) return
       const next = prev + digit
+      pinRef.current = next
+      setPin(next)
       if (next.length === PIN_LENGTH) void submit(next)
-      return next
-    })
-  }
+    },
+    [submit],
+  )
 
-  function pressBackspace() {
-    if (checking) return
-    setPin((prev) => prev.slice(0, -1))
-  }
+  const pressBackspace = useCallback(() => {
+    if (checkingRef.current) return
+    const next = pinRef.current.slice(0, -1)
+    pinRef.current = next
+    setPin(next)
+  }, [])
+
+  // Physical keyboard: digits, Backspace, Enter, Esc clears.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault()
+        pressDigit(e.key)
+        return
+      }
+      if (e.key === 'Backspace') {
+        e.preventDefault()
+        pressBackspace()
+        return
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        if (pinRef.current.length > 0) void submit(pinRef.current)
+        return
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        pinRef.current = ''
+        setPin('')
+        setError(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [pressDigit, pressBackspace, submit])
 
   const dotClass = (index: number) => {
     if (error) return 'border-red-500 bg-red-500'
@@ -66,8 +109,11 @@ export default function Login() {
         <h1 className="mb-1 text-center text-2xl font-bold text-white">
           DevHub POS
         </h1>
-        <p className="mb-8 text-center text-sm text-zinc-400">
+        <p className="mb-2 text-center text-sm text-zinc-400">
           Enter your 4-digit PIN to sign in
+        </p>
+        <p className="mb-6 text-center text-xs text-zinc-500">
+          Tip: type on your keyboard or tap the keypad
         </p>
 
         <div

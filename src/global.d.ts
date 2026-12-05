@@ -86,6 +86,8 @@ declare global {
         newPin: string
       }) => Promise<{ ok: boolean }>
       triggerSync: () => Promise<SyncResult>
+      pullSync: () => Promise<SyncResult>
+      pushSync: () => Promise<SyncResult>
       getSyncStatus: () => Promise<SyncStatus>
       getReceiptDetail: (payload: {
         saleId: number

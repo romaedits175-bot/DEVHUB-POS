@@ -4,6 +4,8 @@ import type { User } from '../types/user.ts'
 import { getElectronApi } from '../lib/electronApi.ts'
 import { useAuth } from '../contexts/AuthContext.tsx'
 
+type TabId = 'general' | 'advanced' | 'staff'
+
 function inputClass() {
   return 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-500'
 }
@@ -19,9 +21,19 @@ function cardClass() {
   return 'rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900'
 }
 
+function formatPulled(p: Record<string, number> | undefined): string {
+  if (!p) return ''
+  const parts = Object.entries(p)
+    .filter(([, n]) => n > 0)
+    .map(([k, n]) => `${n} ${k.replace(/_/g, ' ')}`)
+  return parts.length ? parts.join(', ') : 'nothing new'
+}
+
 export default function SettingsPage() {
   const { currentUser } = useAuth()
   const isAdmin = currentUser?.role === 'admin'
+
+  const [tab, setTab] = useState<TabId>('general')
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -43,8 +55,9 @@ export default function SettingsPage() {
     'never',
   )
   const [syncing, setSyncing] = useState(false)
-  const [syncMsg, setSyncMsg] = useState<string | null>(null)
-  const [syncErr, setSyncErr] = useState<string | null>(null)
+  const [pulling, setPulling] = useState(false)
+  const [advMsg, setAdvMsg] = useState<string | null>(null)
+  const [advErr, setAdvErr] = useState<string | null>(null)
 
   const [users, setUsers] = useState<User[]>([])
   const [staffMsg, setStaffMsg] = useState<string | null>(null)
@@ -151,44 +164,79 @@ export default function SettingsPage() {
     }
   }
 
-  async function handleSaveSync() {
+  async function handleSaveAdvanced() {
     const api = getElectronApi()
     if (!api) return
     setSaving(true)
-    setSyncMsg(null)
-    setSyncErr(null)
+    setAdvMsg(null)
+    setAdvErr(null)
     try {
       await api.updateSettings(buildPayload())
-      setSyncMsg('Credentials saved.')
+      setAdvMsg('Advanced settings saved.')
     } catch (err) {
-      setSyncErr(err instanceof Error ? err.message : 'Save failed')
+      setAdvErr(err instanceof Error ? err.message : 'Save failed')
     } finally {
       setSaving(false)
     }
+  }
+
+  async function refreshSyncStatus() {
+    const api = getElectronApi()
+    if (!api) return
+    const status = await api.getSyncStatus()
+    setLastSync(status.last_sync)
   }
 
   async function handleSyncNow() {
     const api = getElectronApi()
     if (!api) return
     setSyncing(true)
-    setSyncMsg(null)
-    setSyncErr(null)
+    setAdvMsg(null)
+    setAdvErr(null)
     try {
       const result = await api.triggerSync()
       if (result.success) {
-        setSyncMsg(`Synced ${result.synced ?? 0} sales`)
+        const pushedStr =
+          typeof result.pushed === 'number' ? `${result.pushed} pushed` : ''
+        const pulledStr = formatPulled(result.pulled)
+        const parts = [pushedStr, pulledStr && `pulled ${pulledStr}`].filter(
+          Boolean,
+        )
+        setAdvMsg(`Sync complete${parts.length ? ` — ${parts.join(', ')}` : ''}.`)
         setSyncStatus('synced')
-        const status = await api.getSyncStatus()
-        setLastSync(status.last_sync)
+        await refreshSyncStatus()
       } else {
-        setSyncErr(result.error || 'Sync failed')
+        setAdvErr(result.error || 'Sync failed')
         setSyncStatus('error')
       }
     } catch (err) {
-      setSyncErr(err instanceof Error ? err.message : 'Sync failed')
+      setAdvErr(err instanceof Error ? err.message : 'Sync failed')
       setSyncStatus('error')
     } finally {
       setSyncing(false)
+    }
+  }
+
+  async function handlePullNow() {
+    const api = getElectronApi()
+    if (!api) return
+    setPulling(true)
+    setAdvMsg(null)
+    setAdvErr(null)
+    try {
+      const result = await api.pullSync()
+      if (result.success) {
+        setAdvMsg(`Pulled from cloud — ${formatPulled(result.pulled)}.`)
+        setSyncStatus('synced')
+      } else {
+        setAdvErr(result.error || 'Pull failed')
+        setSyncStatus('error')
+      }
+    } catch (err) {
+      setAdvErr(err instanceof Error ? err.message : 'Pull failed')
+      setSyncStatus('error')
+    } finally {
+      setPulling(false)
     }
   }
 
@@ -249,12 +297,39 @@ export default function SettingsPage() {
     }
   }
 
+  const tabs: { id: TabId; label: string; adminOnly?: boolean }[] = [
+    { id: 'general', label: 'General' },
+    { id: 'advanced', label: 'Advanced', adminOnly: true },
+    { id: 'staff', label: 'Staff', adminOnly: true },
+  ]
+  const visibleTabs = tabs.filter((t) => !t.adminOnly || isAdmin)
+  const activeTab: TabId = visibleTabs.some((t) => t.id === tab)
+    ? tab
+    : 'general'
+
   return (
     <div className="min-h-screen bg-slate-50 p-6 dark:bg-zinc-950">
       <div className="mx-auto max-w-2xl space-y-6">
         <h1 className="text-2xl font-semibold text-slate-900 dark:text-zinc-100">
           Settings
         </h1>
+
+        <div className="flex gap-1 rounded-lg border border-slate-200 bg-white p-1 text-sm dark:border-zinc-800 dark:bg-zinc-900">
+          {visibleTabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`flex-1 rounded-md px-3 py-1.5 font-medium transition ${
+                activeTab === t.id
+                  ? 'bg-slate-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                  : 'text-slate-700 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
 
         {error && (
           <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
@@ -269,7 +344,7 @@ export default function SettingsPage() {
 
         {loading ? (
           <p className="text-slate-600 dark:text-zinc-400">Loading…</p>
-        ) : (
+        ) : activeTab === 'general' ? (
           <form
             onSubmit={(e) => void handleSubmit(e)}
             className={cardClass()}
@@ -319,10 +394,38 @@ export default function SettingsPage() {
               />
             </label>
 
-            <div className="mb-6">
-              <p className="text-sm text-slate-700 dark:text-zinc-400">Logo</p>
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={saving || !getElectronApi()}
+                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+              >
+                {saving ? 'Saving…' : 'Save Settings'}
+              </button>
+            </div>
+          </form>
+        ) : activeTab === 'advanced' && isAdmin ? (
+          <div className="space-y-6">
+            {advErr && (
+              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
+                {advErr}
+              </p>
+            )}
+            {advMsg && (
+              <p className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800 dark:border-green-800 dark:bg-green-900/30 dark:text-green-200">
+                {advMsg}
+              </p>
+            )}
+
+            <section className={cardClass()}>
+              <h2 className="mb-1 text-lg font-semibold text-slate-900 dark:text-zinc-100">
+                App Logo
+              </h2>
+              <p className="mb-4 text-sm text-slate-500 dark:text-zinc-400">
+                Shown on receipts and reports. PNG or JPG recommended, square.
+              </p>
               {logo ? (
-                <div className="mt-1 flex items-center gap-3">
+                <div className="mb-3 flex items-center gap-3">
                   <img
                     src={logo}
                     alt="Logo preview"
@@ -340,7 +443,7 @@ export default function SettingsPage() {
                   </button>
                 </div>
               ) : (
-                <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">
+                <p className="mb-3 text-sm text-slate-500 dark:text-zinc-400">
                   No logo uploaded.
                 </p>
               )}
@@ -349,23 +452,95 @@ export default function SettingsPage() {
                 type="file"
                 accept="image/*"
                 onChange={handleFile}
-                className="mt-2 block text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white hover:file:bg-slate-800 dark:text-zinc-400 dark:file:bg-zinc-100 dark:file:text-zinc-900 dark:hover:file:bg-zinc-200"
+                className="block text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white hover:file:bg-slate-800 dark:text-zinc-400 dark:file:bg-zinc-100 dark:file:text-zinc-900 dark:hover:file:bg-zinc-200"
               />
-            </div>
+            </section>
 
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={saving || !getElectronApi()}
-                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
-              >
-                {saving ? 'Saving…' : 'Save Settings'}
-              </button>
-            </div>
-          </form>
-        )}
+            <section className={cardClass()}>
+              <h2 className="mb-1 text-lg font-semibold text-slate-900 dark:text-zinc-100">
+                Cloud Sync (Supabase)
+              </h2>
+              <p className="mb-4 text-sm text-slate-500 dark:text-zinc-400">
+                Get these values from supabase.com → Your Project → Settings → API
+              </p>
 
-        {isAdmin && (
+              <label className="mb-3 block text-sm text-slate-700 dark:text-zinc-400">
+                Supabase URL
+                <input
+                  value={syncUrl}
+                  onChange={(e) => setSyncUrl(e.target.value)}
+                  placeholder="https://xxxx.supabase.co"
+                  className={inputClass()}
+                />
+              </label>
+              <label className="mb-3 block text-sm text-slate-700 dark:text-zinc-400">
+                Supabase Anon Key
+                <input
+                  type="password"
+                  value={syncKey}
+                  onChange={(e) => setSyncKey(e.target.value)}
+                  placeholder="eyJhbGciOi…"
+                  className={inputClass()}
+                />
+              </label>
+              <label className="mb-4 flex items-center gap-2 text-sm text-slate-700 dark:text-zinc-300">
+                <input
+                  type="checkbox"
+                  checked={autoSync}
+                  onChange={(e) => setAutoSync(e.target.checked)}
+                  className="h-4 w-4"
+                />
+                Auto-sync every 5 minutes (push + pull)
+              </label>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleSaveAdvanced()}
+                  disabled={saving || !getElectronApi()}
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+                >
+                  {saving ? 'Saving…' : 'Save'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSyncNow()}
+                  disabled={syncing || pulling || !getElectronApi()}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                >
+                  {syncing ? 'Syncing…' : 'Sync Now (push + pull)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handlePullNow()}
+                  disabled={syncing || pulling || !getElectronApi()}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                >
+                  {pulling ? 'Pulling…' : 'Pull from Cloud'}
+                </button>
+              </div>
+
+              <div className="mt-4 flex items-center gap-2 text-sm text-slate-600 dark:text-zinc-400">
+                <span
+                  className={`h-2.5 w-2.5 rounded-full ${
+                    syncStatus === 'synced'
+                      ? 'bg-emerald-500'
+                      : syncStatus === 'error'
+                        ? 'bg-red-500'
+                        : 'bg-zinc-400'
+                  }`}
+                />
+                <span>
+                  {syncStatus === 'synced'
+                    ? 'Last synced: ' + formatDateTime(lastSync)
+                    : syncStatus === 'error'
+                      ? 'Sync error — see message above'
+                      : 'Never synced'}
+                </span>
+              </div>
+            </section>
+          </div>
+        ) : activeTab === 'staff' && isAdmin ? (
           <section className={cardClass()}>
             <h2 className="mb-1 text-lg font-semibold text-slate-900 dark:text-zinc-100">
               Staff Management
@@ -480,96 +655,7 @@ export default function SettingsPage() {
               </button>
             </form>
           </section>
-        )}
-
-        {isAdmin && (
-          <section className={cardClass()}>
-            <h2 className="mb-1 text-lg font-semibold text-slate-900 dark:text-zinc-100">
-              Cloud Sync
-            </h2>
-            <p className="mb-4 text-sm text-slate-500 dark:text-zinc-400">
-              Get these values from supabase.com → Your Project → Settings → API
-            </p>
-
-            {syncErr && (
-              <p className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
-                {syncErr}
-              </p>
-            )}
-            {syncMsg && (
-              <p className="mb-3 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800 dark:border-green-800 dark:bg-green-900/30 dark:text-green-200">
-                {syncMsg}
-              </p>
-            )}
-
-            <label className="mb-3 block text-sm text-slate-700 dark:text-zinc-400">
-              Supabase URL
-              <input
-                value={syncUrl}
-                onChange={(e) => setSyncUrl(e.target.value)}
-                placeholder="https://xxxx.supabase.co"
-                className={inputClass()}
-              />
-            </label>
-            <label className="mb-3 block text-sm text-slate-700 dark:text-zinc-400">
-              Supabase Anon Key
-              <input
-                type="password"
-                value={syncKey}
-                onChange={(e) => setSyncKey(e.target.value)}
-                placeholder="eyJhbGciOi…"
-                className={inputClass()}
-              />
-            </label>
-            <label className="mb-4 flex items-center gap-2 text-sm text-slate-700 dark:text-zinc-300">
-              <input
-                type="checkbox"
-                checked={autoSync}
-                onChange={(e) => setAutoSync(e.target.checked)}
-                className="h-4 w-4"
-              />
-              Auto-sync every 5 minutes
-            </label>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void handleSaveSync()}
-                disabled={saving || !getElectronApi()}
-                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
-              >
-                {saving ? 'Saving…' : 'Save Credentials'}
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleSyncNow()}
-                disabled={syncing || !getElectronApi()}
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
-              >
-                {syncing ? 'Syncing…' : 'Sync Now'}
-              </button>
-            </div>
-
-            <div className="mt-4 flex items-center gap-2 text-sm text-slate-600 dark:text-zinc-400">
-              <span
-                className={`h-2.5 w-2.5 rounded-full ${
-                  syncStatus === 'synced'
-                    ? 'bg-emerald-500'
-                    : syncStatus === 'error'
-                      ? 'bg-red-500'
-                      : 'bg-zinc-400'
-                }`}
-              />
-              <span>
-                {syncStatus === 'synced'
-                  ? 'Last synced: ' + formatDateTime(lastSync)
-                  : syncStatus === 'error'
-                    ? 'Sync error — see message above'
-                    : 'Never synced'}
-              </span>
-            </div>
-          </section>
-        )}
+        ) : null}
       </div>
     </div>
   )
